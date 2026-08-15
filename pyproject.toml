@@ -1,0 +1,33 @@
+[project]
+name = "olakit"
+version = "0.1.0"
+description = "Object / Link / Action ontology kit: YAML model, Mermaid/Turtle export, live viewer, agent CLI."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "olakit" }]
+keywords = ["ontology", "object", "link", "action", "mermaid", "viewer"]
+dependencies = ["pyyaml>=6"]
+
+[project.urls]
+Homepage = "https://github.com/ken3yang/olakit"
+Repository = "https://github.com/ken3yang/olakit"
+
+[project.scripts]
+olakit = "olakit.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/olakit"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src",
+  "/examples",
+  "/skills",
+  "/README.md",
+  "/LICENSE",
+]

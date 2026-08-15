@@ -1,0 +1,191 @@
+# Todo — example Object / Link / Action ontology.
+# Source of truth for this demo. Derived views (Mermaid, Turtle) are output only.
+#
+# --- Schema ---
+# object:
+#   id            string   required  stable machine id (PascalCase noun)
+#   label         string   required  human name
+#   description   string   required  meaning; no implementation detail
+#   properties[]  optional  { id, label, type, description, required? }
+#     type ∈ string | number | boolean | datetime | enum | ref
+#     enum_values[] when type=enum; ref_object when type=ref
+#   tags[]        optional  free labels
+#   context       string   optional  viewer / Mermaid cluster
+#
+# link:
+#   id            string   required  snake_case verb phrase
+#   label         string   required
+#   description   string   required
+#   from          string   required  object id (source)
+#   to            string   required  object id (target)
+#   cardinality   string   required  one_to_one | one_to_many | many_to_one | many_to_many
+#   directed      bool     default true
+#
+# action:
+#   id            string   required  snake_case verb
+#   label         string   required
+#   description   string   required
+#   actor         string   optional  object id that initiates
+#   objects[]     string   required  object ids touched (read or write)
+#   links[]       string   optional  link ids created/removed/used
+#   preconditions string   optional
+#   effects       string   optional
+#
+# Render:
+#   olakit render -i examples/todo/ontology.yaml
+#   olakit turtle -i examples/todo/ontology.yaml
+#   olakit view   -i examples/todo/ontology.yaml --open
+
+version: 1
+meta:
+  name: Todo
+  glossary: CONTEXT.md
+  status: example
+  iri: https://olakit.dev/examples/todo#
+  context_order: [People, Work, Inbox]
+  notes: >
+    Small demo used to exercise the viewer: hops, context filters,
+    Map / 2D Graph / 3D Galaxy, and action labels.
+
+objects:
+  - id: Person
+    label: Person
+    description: A human who owns projects and is assigned work.
+    tags: [identity]
+    context: People
+    properties:
+      - id: name
+        label: Name
+        type: string
+        required: true
+        description: Display name.
+
+  - id: Project
+    label: Project
+    description: A named body of work that groups tasks toward an outcome.
+    tags: [persisted]
+    context: Work
+    properties:
+      - id: title
+        label: Title
+        type: string
+        required: true
+        description: Project title.
+
+  - id: Task
+    label: Task
+    description: A single unit of work that can be assigned and completed.
+    tags: [persisted]
+    context: Work
+    properties:
+      - id: title
+        label: Title
+        type: string
+        required: true
+        description: What needs doing.
+      - id: status
+        label: Status
+        type: enum
+        enum_values: [inbox, open, done]
+        required: true
+        description: Lifecycle state.
+
+  - id: Tag
+    label: Tag
+    description: A reusable label applied to tasks.
+    tags: [taxonomy]
+    context: Inbox
+
+  - id: Comment
+    label: Comment
+    description: A note left on a task by a person.
+    tags: [ephemeral]
+    context: Inbox
+    properties:
+      - id: body
+        label: Body
+        type: string
+        required: true
+        description: Comment text.
+
+links:
+  - id: owns
+    label: owns
+    description: A person owns a project.
+    from: Person
+    to: Project
+    cardinality: one_to_many
+    directed: true
+
+  - id: belongs_to
+    label: belongs to
+    description: A task belongs to a project.
+    from: Task
+    to: Project
+    cardinality: many_to_one
+    directed: true
+
+  - id: assigned_to
+    label: assigned to
+    description: A task is assigned to a person.
+    from: Task
+    to: Person
+    cardinality: many_to_one
+    directed: true
+
+  - id: tagged
+    label: tagged
+    description: A task carries a tag.
+    from: Task
+    to: Tag
+    cardinality: many_to_many
+    directed: true
+
+  - id: comments_on
+    label: comments on
+    description: A comment is attached to a task.
+    from: Comment
+    to: Task
+    cardinality: many_to_one
+    directed: true
+
+  - id: authored_by
+    label: authored by
+    description: A comment is written by a person.
+    from: Comment
+    to: Person
+    cardinality: many_to_one
+    directed: true
+
+actions:
+  - id: create_task
+    label: create task
+    description: A person creates a task on a project.
+    actor: Person
+    objects: [Task, Project]
+    links: [belongs_to]
+    effects: A new Task exists and belongs to the Project.
+
+  - id: assign_task
+    label: assign task
+    description: A person assigns a task to someone (possibly themselves).
+    actor: Person
+    objects: [Task, Person]
+    links: [assigned_to]
+    effects: The Task is assigned to a Person.
+
+  - id: complete_task
+    label: complete task
+    description: The assignee marks a task done.
+    actor: Person
+    objects: [Task]
+    preconditions: The Task is assigned and not already done.
+    effects: The Task status becomes done.
+
+  - id: add_comment
+    label: add comment
+    description: A person leaves a comment on a task.
+    actor: Person
+    objects: [Comment, Task]
+    links: [comments_on, authored_by]
+    effects: A Comment exists on the Task.

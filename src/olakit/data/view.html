@@ -1,0 +1,2428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Olakit</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0c0e12;
+      --bg-elev: #13161c;
+      --bg-hover: #1b2028;
+      --fg: #e8edf4;
+      --muted: #8b95a5;
+      --faint: #5c6675;
+      --line: #262c36;
+      --accent: #7aa2f7;
+      --accent-dim: #3d5a99;
+      --ok: #3dcc85;
+      --err: #f7768e;
+      --warn: #e0af68;
+      --node: #1a1f27;
+      --node-stroke: #343b48;
+      --edge: #4a5568;
+      --grid: rgba(255, 255, 255, 0.035);
+      --Identity: #7aa2f7;
+      --Client: #2ac3de;
+      --Broker: #e0af68;
+      --Market: #9ece6a;
+      --Automation: #bb9af7;
+      --Strategy: #f7768e;
+      --sans: "IBM Plex Sans", "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        color-scheme: light;
+        --bg: #f4f1ea;
+        --bg-elev: #fffdf8;
+        --bg-hover: #ece7dc;
+        --fg: #1c1915;
+        --muted: #6b6458;
+        --faint: #9a9284;
+        --line: #ddd6c8;
+        --accent: #2f5d9f;
+        --accent-dim: #9db4d4;
+        --ok: #2a7a4b;
+        --err: #b4233a;
+        --warn: #9a6b12;
+        --node: #fffdf8;
+        --node-stroke: #cfc6b4;
+        --edge: #8a8274;
+        --grid: rgba(28, 25, 21, 0.05);
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--fg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0 1rem;
+      height: 44px;
+      flex-shrink: 0;
+      background: var(--bg-elev);
+      border-bottom: 1px solid var(--line);
+    }
+    h1 {
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin: 0;
+    }
+    #status { font-size: 0.75rem; color: var(--muted); }
+    #status[data-ok="1"] { color: var(--ok); }
+    #status[data-ok="0"] { color: var(--err); }
+    .src { font-size: 0.72rem; color: var(--faint); margin-left: auto; }
+    header button {
+      font: inherit;
+      font-size: 0.75rem;
+      color: var(--fg);
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 0.2rem 0.55rem;
+      cursor: pointer;
+    }
+    header button:hover { background: var(--bg-hover); }
+    .hops {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      user-select: none;
+    }
+    .hops input {
+      width: 2.4rem;
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      padding: 0.18rem 0.15rem;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--fg);
+      -moz-appearance: textfield;
+    }
+    .hops input::-webkit-outer-spin-button,
+    .hops input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .hops input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+    .hops button {
+      width: 1.45rem;
+      padding: 0.18rem 0;
+      line-height: 1;
+    }
+    .hops button:disabled { opacity: 0.35; cursor: default; }
+    .modes {
+      display: flex;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .modes button {
+      border: 0;
+      border-radius: 0;
+      padding: 0.2rem 0.65rem;
+    }
+    .modes button[data-on="1"] {
+      background: var(--bg-hover);
+      color: var(--fg);
+    }
+    #toggle-actions[data-on="1"] {
+      background: var(--bg-hover);
+      border-color: color-mix(in srgb, #e0af68 45%, var(--line));
+      color: #e0af68;
+    }
+    #error {
+      margin: 0;
+      padding: 0.55rem 1rem;
+      border-bottom: 1px solid var(--err);
+      color: var(--err);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      white-space: pre-wrap;
+    }
+    #error[hidden] { display: none; }
+    .app {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr) 340px;
+      min-height: 0;
+    }
+    nav, aside {
+      background: var(--bg-elev);
+      overflow: auto;
+      min-height: 0;
+    }
+    nav { border-right: 1px solid var(--line); }
+    aside { border-left: 1px solid var(--line); }
+    .search-wrap { padding: 0.65rem 0.7rem 0.4rem; position: sticky; top: 0; background: var(--bg-elev); z-index: 1; }
+    #search {
+      width: 100%;
+      font: inherit;
+      font-size: 0.8rem;
+      padding: 0.4rem 0.55rem;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--fg);
+    }
+    #search:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+    .nav-section { padding: 0.35rem 0 0.6rem; }
+    .nav-section h2 {
+      margin: 0.35rem 0.75rem 0.25rem;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--faint);
+    }
+    .ctx-head, .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .ctx-head {
+      padding: 0.28rem 0.75rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .ctx-head:hover, .nav-item:hover { background: var(--bg-hover); }
+    .ctx-head[data-on="1"] { color: var(--fg); }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+      background: var(--ctx, var(--faint));
+    }
+    .nav-item {
+      padding: 0.22rem 0.75rem 0.22rem 1.55rem;
+      font-size: 0.8rem;
+    }
+    .nav-item[aria-current="true"] {
+      background: var(--bg-hover);
+      box-shadow: inset 2px 0 0 var(--ctx, var(--accent));
+    }
+    .nav-item.action { padding-left: 0.75rem; color: var(--muted); }
+    .nav-item.action[aria-current="true"] { color: var(--fg); }
+    .empty { padding: 0.4rem 0.75rem; font-size: 0.75rem; color: var(--faint); }
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      padding: 0.15rem 0.7rem 0.45rem;
+    }
+    .filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.28rem;
+      font: inherit;
+      font-size: 0.7rem;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.12rem 0.45rem;
+      cursor: pointer;
+    }
+    .filter-chip[data-on="1"] { color: var(--fg); border-color: color-mix(in srgb, var(--ctx, var(--accent)) 50%, var(--line)); }
+    .filter-chip .dot { width: 6px; height: 6px; }
+    .nav-item[data-hidden="1"], .ctx-head[data-hidden="1"] { opacity: 0.35; }
+    .stage {
+      position: relative;
+      min-width: 0;
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--grid) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    .stage[data-mode="galaxy"],
+    .stage[data-mode="graph"] {
+      background-color: #04050a;
+      background-image:
+        radial-gradient(ellipse 80% 60% at 50% 42%, #12162a 0%, transparent 70%),
+        radial-gradient(ellipse 50% 40% at 20% 80%, #1a1028 0%, transparent 65%),
+        radial-gradient(ellipse 40% 30% at 82% 18%, #0d1a28 0%, transparent 60%);
+      background-size: auto;
+    }
+    #stars {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      display: none;
+    }
+    .stage[data-mode="galaxy"] #stars { display: none; }
+    .stage[data-mode="graph"] #stars { display: block; }
+    #space {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+      cursor: grab;
+      touch-action: none;
+      z-index: 1;
+    }
+    .stage[data-mode="galaxy"] #space { display: block; }
+    .stage[data-mode="galaxy"] #canvas { visibility: hidden; pointer-events: none; }
+    #canvas { width: 100%; height: 100%; display: block; cursor: grab; position: relative; touch-action: none; }
+    #space.dragging, #canvas.dragging { cursor: grabbing; }
+    #space.grabbing-node, #canvas.grabbing-node { cursor: grabbing; }
+
+    .hint {
+      position: absolute;
+      left: 0.75rem;
+      bottom: 0.6rem;
+      font-size: 0.7rem;
+      color: var(--faint);
+      pointer-events: none;
+      z-index: 2;
+    }
+    .node-hit { cursor: pointer; }
+    .node-box { fill: var(--node); stroke: var(--node-stroke); stroke-width: 1; }
+    .node-hit[data-selected="1"] .node-box { stroke: var(--fg); stroke-width: 2; }
+    .node-hit[data-touched="1"] .node-box { stroke: var(--ctx, var(--accent)); stroke-width: 1.6; }
+    .node-hit[data-far="1"] { opacity: 0.72; }
+    .star-core { fill: var(--ctx, #fff); }
+    .star-halo { fill: var(--ctx, #fff); opacity: 0.22; }
+    .star-hit[data-selected="1"] .star-halo { opacity: 0.45; }
+    .star-hit[data-far="1"] { opacity: 0.28; }
+    .star-hit[data-dim="1"] { opacity: 0.18; }
+    .star-label {
+      font-family: var(--sans);
+      font-size: 11px;
+      font-weight: 500;
+      fill: var(--fg);
+      pointer-events: none;
+    }
+    .stage[data-mode="galaxy"] .star-label,
+    .stage[data-mode="graph"] .star-label { fill: #d8deea; }
+    .filament { fill: none; stroke: rgba(180, 200, 255, 0.22); stroke-width: 1; }
+    .filament.hi { stroke: rgba(220, 230, 255, 0.55); stroke-width: 1.35; }
+    .filament.far { stroke: rgba(140, 160, 210, 0.08); }
+    .filament.act { stroke-dasharray: 3.5 3.5; stroke: rgba(224, 175, 104, 0.35); }
+    .act-label {
+      font-family: var(--sans);
+      font-size: 9.5px;
+      font-weight: 500;
+      fill: #e0af68;
+      paint-order: stroke fill;
+      stroke: #04050a;
+      stroke-width: 4px;
+      cursor: pointer;
+    }
+    .act-label[data-on="1"] { fill: #ffd89a; }
+    .nebula { pointer-events: none; }
+    .swatch { fill: var(--ctx, var(--faint)); }
+    .n-label {
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      fill: var(--fg);
+      pointer-events: none;
+    }
+    .n-meta {
+      font-family: var(--sans);
+      font-size: 10px;
+      fill: var(--muted);
+      pointer-events: none;
+    }
+    .edge { fill: none; stroke: var(--edge); stroke-width: 1.25; pointer-events: none; }
+    .edge.synth { stroke-dasharray: 4 3; opacity: 0.7; }
+    .edge.hi { stroke: var(--accent); stroke-width: 1.6; }
+    .edge.act-out { stroke: #d4b07a; stroke-width: 1.65; }
+    .edge.act-in { stroke: #8eb4e8; stroke-width: 1.65; }
+    .e-label.act-out { fill: #e0c090; }
+    .e-label.act-in { fill: #a8c4ee; }
+    .edge-hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
+    .edge-wrap:hover .edge { stroke: #e0af68; stroke-width: 1.7; }
+    #edge-tip {
+      position: fixed;
+      z-index: 8;
+      min-width: 10rem;
+      max-width: 16rem;
+      padding: 0.4rem 0.5rem 0.45rem;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--bg-elev);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+      font-size: 0.75rem;
+    }
+    #edge-tip[hidden] { display: none; }
+    #edge-tip .tip-kicker {
+      font-size: 0.64rem;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--faint);
+      margin: 0 0 0.28rem;
+    }
+    #edge-tip button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      color: #e0af68;
+      font: inherit;
+      padding: 0.18rem 0.1rem;
+      cursor: pointer;
+    }
+    #edge-tip button:hover { color: #ffd89a; }
+    .e-label {
+      font-family: var(--sans);
+      font-size: 10.5px;
+      fill: var(--muted);
+      paint-order: stroke fill;
+      stroke: var(--bg);
+      stroke-width: 5px;
+      pointer-events: none;
+    }
+    aside { padding: 0.85rem 1rem 1.4rem; }
+    .insp-kicker {
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--faint);
+      margin: 0 0 0.2rem;
+    }
+    .insp-title { font-size: 1.15rem; font-weight: 650; margin: 0 0 0.15rem; line-height: 1.25; }
+    .insp-id { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); margin: 0 0 0.65rem; }
+    .badges { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0 0 0.75rem; }
+    .badge {
+      font-size: 0.68rem;
+      padding: 0.12rem 0.4rem;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--muted);
+    }
+    .badge.ctx { color: var(--fg); border-color: color-mix(in srgb, var(--ctx) 55%, var(--line)); }
+    .prose { font-size: 0.82rem; line-height: 1.45; color: var(--fg); margin: 0 0 0.9rem; }
+    .block { margin: 0 0 0.95rem; }
+    .block h3 {
+      margin: 0 0 0.35rem;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--faint);
+    }
+    .pre {
+      font-size: 0.78rem;
+      line-height: 1.4;
+      color: var(--fg);
+      white-space: pre-wrap;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+    th, td { text-align: left; vertical-align: top; padding: 0.28rem 0.3rem 0.28rem 0; border-bottom: 1px solid var(--line); }
+    th { color: var(--faint); font-weight: 500; font-size: 0.66rem; letter-spacing: 0.04em; text-transform: uppercase; }
+    .enums { color: var(--muted); font-family: var(--mono); font-size: 0.68rem; }
+    .rel {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 0.78rem;
+      padding: 0.22rem 0;
+      cursor: pointer;
+      line-height: 1.35;
+    }
+    .rel:hover { color: var(--accent); }
+    .rel .verb { color: var(--muted); }
+    .placeholder { color: var(--faint); font-size: 0.82rem; }
+    @media (max-width: 960px) {
+      .app { grid-template-columns: 200px minmax(0, 1fr); }
+      aside { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Olakit</h1>
+    <span id="status">loading…</span>
+    <div class="modes" role="tablist" aria-label="Graph view">
+      <button type="button" id="mode-map" data-on="1">Map</button>
+      <button type="button" id="mode-graph">2D Graph</button>
+      <button type="button" id="mode-galaxy">3D Galaxy</button>
+    </div>
+    <label class="hops" title="Neighborhood depth. Arrow Up / Arrow Down also change hops.">
+      Hops
+      <button type="button" id="hops-dec" aria-label="Fewer hops">−</button>
+      <input id="hops" type="number" min="1" max="8" value="2" inputmode="numeric" />
+      <button type="button" id="hops-inc" aria-label="More hops">+</button>
+    </label>
+    <button type="button" id="fit">Fit</button>
+    <span class="hops" title="Camera zoom. Click a star to center and zoom to its neighborhood.">
+      Zoom
+      <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+      <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+    </span>
+    <button type="button" id="toggle-actions" data-on="0" title="Show action names on edges in 2D Graph and 3D Galaxy">Actions</button>
+    <span class="src" id="src-label">source: ontology.yaml · 2-hop neighborhood</span>
+  </header>
+  <p id="error" hidden></p>
+  <div class="app">
+    <nav>
+      <div class="search-wrap">
+        <input id="search" type="search" placeholder="Filter objects &amp; actions" autocomplete="off" />
+      </div>
+      <div class="nav-section" id="filter-nav"></div>
+      <div class="nav-section" id="obj-nav"></div>
+      <div class="nav-section" id="act-nav"></div>
+    </nav>
+    <div class="stage" id="stage" data-mode="map">
+      <canvas id="stars" width="1440" height="900"></canvas>
+      <canvas id="space" width="1440" height="900"></canvas>
+      <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--edge)" />
+          </marker>
+          <marker id="arr-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+          </marker>
+          <marker id="arr-out" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#d4b07a" />
+          </marker>
+          <marker id="arr-in" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#8eb4e8" />
+          </marker>
+          <filter id="star-glow" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="3.2" result="b" />
+            <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+        </defs>
+        <g id="nebulae"></g>
+        <g id="viewport"></g>
+      </svg>
+      <div class="hint" id="hint">↑↓ hops · click a node to walk · scroll to zoom · drag to pan</div>
+      <div id="edge-tip" hidden></div>
+    </div>
+    <aside id="inspector"><p class="placeholder">Select an object or action.</p></aside>
+  </div>
+  <script>
+    let CONTEXT_ORDER = [];
+    const NODE_W = 176;
+    const NODE_H = 52;
+    const COL_GAP = 280;
+    const ROW_GAP = 30;
+    const HOPS_MIN = 1;
+    const HOPS_MAX = 8;
+    const HOPS_DEFAULT = 2;
+    const PALETTE = ["#7aa2f7", "#2ac3de", "#e0af68", "#9ece6a", "#bb9af7", "#f7768e", "#ff9e64", "#73daca"];
+    const CTX_HOME = {
+      Identity: { x: -220, y: -90, z: 70 },
+      Client: { x: -240, y: 170, z: -90 },
+      Broker: { x: 20, y: -230, z: 130 },
+      Market: { x: 240, y: -90, z: -110 },
+      Automation: { x: 220, y: 170, z: 95 },
+      Strategy: { x: 10, y: 250, z: -70 },
+      Other: { x: 0, y: 0, z: 0 },
+    };
+    const CTX_HEX = {
+      Identity: "#7aa2f7",
+      Client: "#2ac3de",
+      Broker: "#e0af68",
+      Market: "#9ece6a",
+      Automation: "#bb9af7",
+      Strategy: "#f7768e",
+      Other: "#8b95a5",
+    };
+    let contextsInitialized = false;
+
+    const statusEl = document.getElementById("status");
+    const errEl = document.getElementById("error");
+    const objNav = document.getElementById("obj-nav");
+    const filterNav = document.getElementById("filter-nav");
+    const actNav = document.getElementById("act-nav");
+    const inspector = document.getElementById("inspector");
+    const canvas = document.getElementById("canvas");
+    const viewport = document.getElementById("viewport");
+    const searchEl = document.getElementById("search");
+    const hopsEl = document.getElementById("hops");
+    const hopsDec = document.getElementById("hops-dec");
+    const hopsInc = document.getElementById("hops-inc");
+    const srcLabel = document.getElementById("src-label");
+    const stageEl = document.getElementById("stage");
+    const starsEl = document.getElementById("stars");
+    const spaceEl = document.getElementById("space");
+    const nebulaeEl = document.getElementById("nebulae");
+    const hintEl = document.getElementById("hint");
+    const modeMapBtn = document.getElementById("mode-map");
+    const modeGraphBtn = document.getElementById("mode-graph");
+    const modeGalaxyBtn = document.getElementById("mode-galaxy");
+
+    let model = { objects: [], links: [], actions: [], meta: {} };
+    let byId = new Map();
+    let selection = { kind: "object", id: "" };
+    let hops = (() => {
+      const q = new URLSearchParams(location.search).get("hops");
+      const n = q == null ? HOPS_DEFAULT : Number(q);
+      return Math.min(HOPS_MAX, Math.max(HOPS_MIN, Math.round(n) || HOPS_DEFAULT));
+    })();
+    let mode = (() => {
+      const v = (new URLSearchParams(location.search).get("view") || "").toLowerCase();
+      if (v === "galaxy" || v === "3d") return "galaxy";
+      if (v === "graph" || v === "2d") return "graph";
+      return "map";
+    })();
+    hopsEl.value = String(hops);
+    let showActions = new URLSearchParams(location.search).get("actions") === "1";
+    let visibleContexts = new Set(CONTEXT_ORDER);
+    let suppressPush = false;
+    let query = "";
+    const view = { x: 0, y: 0, k: 1 };
+    let dragging = false;
+    let lastPtr = null;
+    let skipFit = false;
+    let suppressClick = false;
+    let simNodes = new Map();
+    let simRaf = 0;
+    let nodeDrag = null;
+    let starSeeds = [];
+    let starSeeds2d = [];
+    let galaxyZoomed = false;
+    let camAnim = 0;
+    const cam3 = {
+      target: { x: 0, y: 0, z: 0 },
+      yaw: 0.42,
+      pitch: 0.32,
+      dist: 820,
+      fov: 540,
+    };
+    let idleSpin = true;
+
+    function setStatus(text, ok) {
+      statusEl.textContent = text;
+      statusEl.dataset.ok = ok ? "1" : "0";
+    }
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+    function ctxOf(obj) {
+      return (obj && obj.context) || (obj && obj.tags && obj.tags[0]) || "Other";
+    }
+    function hashStr(s) {
+      let h = 0;
+      for (let i = 0; i < String(s).length; i++) h = (h * 31 + String(s).charCodeAt(i)) >>> 0;
+      return h;
+    }
+    function hexForContext(ctx) {
+      if (CTX_HEX[ctx]) return CTX_HEX[ctx];
+      return PALETTE[hashStr(ctx) % PALETTE.length];
+    }
+    function ctxColor(ctx) {
+      return hexForContext(ctx);
+    }
+    function ctxHome(ctx) {
+      if (CTX_HOME[ctx]) return CTX_HOME[ctx];
+      const i = hashStr(ctx);
+      const a = ((i % 360) * Math.PI) / 180;
+      const r = 220;
+      return { x: Math.cos(a) * r, y: Math.sin(a) * r, z: ((i >> 8) % 200) - 100 };
+    }
+    function deriveContexts(data) {
+      const meta = data.meta || {};
+      const explicit = meta.context_order || meta.contexts;
+      if (Array.isArray(explicit) && explicit.length) return explicit.map(String);
+      const seen = [];
+      for (const o of data.objects || []) {
+        const c = (o && o.context) || (o && o.tags && o.tags[0]);
+        if (c && !seen.includes(c)) seen.push(c);
+      }
+      return seen;
+    }
+    function syncContextsFromModel() {
+      const next = deriveContexts(model);
+      const prev = new Set(CONTEXT_ORDER);
+      CONTEXT_ORDER = next;
+      if (!contextsInitialized) {
+        visibleContexts = new Set(CONTEXT_ORDER);
+        contextsInitialized = true;
+        return;
+      }
+      const keep = new Set();
+      for (const c of CONTEXT_ORDER) {
+        if (!prev.has(c) || visibleContexts.has(c)) keep.add(c);
+      }
+      visibleContexts = keep;
+    }
+    function ctxVisible(ctx) {
+      return visibleContexts.has(ctx);
+    }
+    function objectVisible(id) {
+      if (selection.kind === "object" && selection.id === id) return true;
+      const o = byId.get(id);
+      return !!(o && ctxVisible(ctxOf(o)));
+    }
+    function currentControl() {
+      return {
+        mode,
+        hops,
+        show_actions: showActions,
+        contexts: CONTEXT_ORDER.filter((c) => visibleContexts.has(c)),
+        select: { kind: selection.kind, id: selection.id },
+      };
+    }
+    function pushControl() {
+      if (suppressPush) return;
+      fetch("/control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(currentControl()),
+      }).catch(() => {});
+    }
+    function applyControl(c) {
+      if (!c || typeof c !== "object") return;
+      suppressPush = true;
+      try {
+        if (Array.isArray(c.contexts)) visibleContexts = new Set(c.contexts);
+        if (typeof c.show_actions === "boolean") {
+          showActions = c.show_actions;
+          const btn = document.getElementById("toggle-actions");
+          if (btn) {
+            btn.dataset.on = showActions ? "1" : "0";
+            btn.setAttribute("aria-pressed", showActions ? "true" : "false");
+          }
+        }
+        if (typeof c.hops === "number" && c.hops !== hops) setHops(c.hops, { refit: true });
+        if (c.mode && c.mode !== mode) setMode(c.mode, { fromUrl: true });
+        if (c.select && c.select.id && (c.select.kind !== selection.kind || c.select.id !== selection.id)) {
+          select(c.select.kind || "object", c.select.id, { fromHash: true });
+        } else {
+          renderNav();
+          renderGraph();
+          renderInspector();
+        }
+      } finally {
+        suppressPush = false;
+      }
+    }
+    function applyView() {
+      const t = `translate(${view.x} ${view.y}) scale(${view.k})`;
+      viewport.setAttribute("transform", t);
+      nebulaeEl.setAttribute("transform", t);
+    }
+
+    function parseHash() {
+      const raw = (location.hash || "").replace(/^#/, "");
+      if (!raw) return null;
+      const [kind, ...rest] = raw.split("/");
+      const id = decodeURIComponent(rest.join("/"));
+      if ((kind === "obj" || kind === "act" || kind === "ctx") && id) {
+        return { kind: kind === "obj" ? "object" : kind === "act" ? "action" : "context", id };
+      }
+      return null;
+    }
+    function writeHash() {
+      const prefix = selection.kind === "object" ? "obj" : selection.kind === "action" ? "act" : "ctx";
+      const next = `#${prefix}/${encodeURIComponent(selection.id)}`;
+      if (location.hash !== next) history.replaceState(null, "", next);
+    }
+    function select(kind, id, { fromHash = false, camera = false } = {}) {
+      const same = selection.kind === kind && selection.id === id;
+      selection = { kind, id };
+      if (!fromHash) writeHash();
+      renderNav();
+      renderGraph();
+      renderInspector();
+      if (camera && mode === "galaxy") focusGalaxySelection({ toggle: same });
+      if (camera && mode === "graph") focusGraph2d({ toggle: same });
+      pushControl();
+    }
+
+    function objectsInContext(ctx) {
+      return model.objects.filter((o) => ctxOf(o) === ctx);
+    }
+
+    function renderNav() {
+      const q = query.trim().toLowerCase();
+      const match = (s) => !q || String(s || "").toLowerCase().includes(q);
+
+      let filterHtml = `<h2>Filter</h2><div class="filter-row">`;
+      for (const ctx of CONTEXT_ORDER) {
+        const on = ctxVisible(ctx);
+        filterHtml += `<button type="button" class="filter-chip" data-filter-ctx="${esc(ctx)}" data-on="${on ? "1" : "0"}" style="--ctx:${ctxColor(ctx)}">
+          <span class="dot"></span>${esc(ctx)}
+        </button>`;
+      }
+      filterHtml += `</div>`;
+      filterNav.innerHTML = filterHtml;
+
+      const grouped = new Map();
+      for (const ctx of CONTEXT_ORDER) grouped.set(ctx, []);
+      for (const obj of model.objects) {
+        const ctx = ctxOf(obj);
+        if (!grouped.has(ctx)) grouped.set(ctx, []);
+        if (match(obj.label) || match(obj.id) || match(ctx)) grouped.get(ctx).push(obj);
+      }
+
+      let objHtml = `<h2>Objects</h2>`;
+      let anyObj = false;
+      for (const [ctx, items] of grouped) {
+        if (!items.length) continue;
+        anyObj = true;
+        const on = selection.kind === "context" && selection.id === ctx;
+        const hidden = ctxVisible(ctx) ? "0" : "1";
+        objHtml += `<button type="button" class="ctx-head" data-kind="context" data-id="${esc(ctx)}" data-on="${on ? "1" : "0"}" data-hidden="${hidden}">
+          <span class="dot" style="--ctx:${ctxColor(ctx)}"></span>${esc(ctx)}
+        </button>`;
+        for (const obj of items) {
+          const cur = selection.kind === "object" && selection.id === obj.id;
+          objHtml += `<button type="button" class="nav-item" data-kind="object" data-id="${esc(obj.id)}" aria-current="${cur}" data-hidden="${hidden}" style="--ctx:${ctxColor(ctx)}">
+            ${esc(obj.label)}
+          </button>`;
+        }
+      }
+      if (!anyObj) objHtml += `<div class="empty">No objects</div>`;
+      objNav.innerHTML = objHtml;
+
+      const acts = model.actions.filter((a) => match(a.label) || match(a.id) || match(a.actor));
+      let actHtml = `<h2>Actions</h2>`;
+      if (!acts.length) actHtml += `<div class="empty">No actions</div>`;
+      for (const act of acts) {
+        const cur = selection.kind === "action" && selection.id === act.id;
+        actHtml += `<button type="button" class="nav-item action" data-kind="action" data-id="${esc(act.id)}" aria-current="${cur}">
+          ${esc(act.label)}
+        </button>`;
+      }
+      actNav.innerHTML = actHtml;
+    }
+
+    function undirectedWithin(centerId, depth) {
+      const dist = new Map([[centerId, 0]]);
+      const q = [centerId];
+      while (q.length) {
+        const cur = q.shift();
+        if (dist.get(cur) >= depth) continue;
+        for (const l of model.links) {
+          let other = null;
+          if (l.from === cur) other = l.to;
+          else if (l.to === cur) other = l.from;
+          if (other && !dist.has(other)) {
+            dist.set(other, dist.get(cur) + 1);
+            q.push(other);
+          }
+        }
+      }
+      return dist;
+    }
+
+    function signedRanks(centerId, ids) {
+      const rank = new Map([[centerId, 0]]);
+      const outQ = [centerId];
+      while (outQ.length) {
+        const cur = outQ.shift();
+        for (const l of model.links) {
+          if (l.from === cur && ids.has(l.to) && !rank.has(l.to)) {
+            rank.set(l.to, rank.get(cur) + 1);
+            outQ.push(l.to);
+          }
+        }
+      }
+      const inQ = [centerId];
+      while (inQ.length) {
+        const cur = inQ.shift();
+        for (const l of model.links) {
+          if (l.to === cur && ids.has(l.from) && !rank.has(l.from)) {
+            rank.set(l.from, rank.get(cur) - 1);
+            inQ.push(l.from);
+          }
+        }
+      }
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const id of ids) {
+          if (rank.has(id) || id === centerId) continue;
+          for (const l of model.links) {
+            if (l.from === id && rank.has(l.to)) {
+              const nr = rank.get(l.to);
+              rank.set(id, nr > 0 ? -1 : nr - 1);
+              changed = true;
+              break;
+            }
+            if (l.to === id && rank.has(l.from)) {
+              const nr = rank.get(l.from);
+              rank.set(id, nr < 0 ? 1 : nr + 1);
+              changed = true;
+              break;
+            }
+          }
+        }
+      }
+      for (const id of ids) {
+        if (!rank.has(id)) rank.set(id, 1);
+        if (id !== centerId && rank.get(id) === 0) rank.set(id, 1);
+      }
+      rank.set(centerId, 0);
+      return rank;
+    }
+
+    function layoutNeighborhood(centerId, depth) {
+      const dist = undirectedWithin(centerId, depth);
+      const ids = new Set([...dist.keys()].filter((id) => objectVisible(id) || id === centerId));
+      const rank = signedRanks(centerId, ids);
+      const cols = new Map();
+      for (const id of ids) {
+        const r = rank.get(id);
+        if (!cols.has(r)) cols.set(r, []);
+        cols.get(r).push(id);
+      }
+      cols.set(0, [centerId]);
+      for (const arr of cols.values()) arr.sort(byLabel);
+      const ranksSorted = [...cols.keys()].sort((a, b) => a - b);
+      const maxH = Math.max(...ranksSorted.map((r) => colHeight(cols.get(r).length)), NODE_H);
+      const midY = maxH / 2;
+      const nodes = new Map();
+      ranksSorted.forEach((r) => {
+        placeColumn(nodes, cols.get(r), r * COL_GAP, midY);
+        for (const id of cols.get(r)) {
+          const n = nodes.get(id);
+          n.dist = dist.get(id) || 0;
+        }
+      });
+      const edges = model.links
+        .filter((l) => ids.has(l.from) && ids.has(l.to))
+        .map((l) => ({ ...l, synth: false }));
+      return { nodes, edges };
+    }
+
+    function layoutContext(ctx) {
+      const ids = new Set(objectsInContext(ctx).map((o) => o.id));
+      const internal = model.links.filter((l) => ids.has(l.from) && ids.has(l.to));
+      return layered(ids, internal, null);
+    }
+
+    function layoutAction(act) {
+      const ids = new Set([...(act.objects || []), act.actor].filter(Boolean));
+      const used = new Set(act.links || []);
+      const real = model.links.filter((l) => used.has(l.id) && ids.has(l.from) && ids.has(l.to));
+      const covered = new Set(real.flatMap((l) => [`${l.from}->${l.to}`]));
+      const synth = [];
+      if (act.actor) {
+        for (const oid of act.objects || []) {
+          if (!oid || oid === act.actor) continue;
+          const key = `${act.actor}->${oid}`;
+          if (!covered.has(key) && ids.has(oid)) {
+            synth.push({
+              id: `touches:${act.actor}:${oid}`,
+              from: act.actor,
+              to: oid,
+              label: "touches",
+              synth: true,
+            });
+          }
+        }
+      }
+      const edges = [...real.map((l) => ({ ...l, synth: false })), ...synth];
+      const { nodes } = layered(ids, edges, act.actor || null);
+      return { nodes, edges, touched: ids };
+    }
+
+    function byLabel(a, b) {
+      const la = (byId.get(a)?.label || a).toLowerCase();
+      const lb = (byId.get(b)?.label || b).toLowerCase();
+      return la < lb ? -1 : la > lb ? 1 : 0;
+    }
+    function colHeight(n) {
+      if (n <= 0) return NODE_H;
+      return n * NODE_H + (n - 1) * ROW_GAP;
+    }
+    function placeColumn(nodes, ids, x, midY) {
+      const h = colHeight(ids.length);
+      let y = midY - h / 2;
+      for (const id of ids) {
+        nodes.set(id, { id, x, y });
+        y += NODE_H + ROW_GAP;
+      }
+    }
+    function degreeHub(idSet, links) {
+      const deg = new Map();
+      for (const id of idSet) deg.set(id, 0);
+      for (const l of links) {
+        if (idSet.has(l.from) && idSet.has(l.to) && l.from !== l.to) {
+          deg.set(l.from, deg.get(l.from) + 1);
+          deg.set(l.to, deg.get(l.to) + 1);
+        }
+      }
+      return [...idSet].sort((a, b) => (deg.get(b) - deg.get(a)) || byLabel(a, b))[0];
+    }
+
+    function layered(idSet, links, rootId) {
+      const ids = [...idSet];
+      const seed = (rootId && idSet.has(rootId)) ? rootId : degreeHub(idSet, links);
+      const ranks = new Map();
+      if (seed) {
+        ranks.set(seed, 0);
+        const q = [seed];
+        while (q.length) {
+          const cur = q.shift();
+          for (const l of links) {
+            let other = null;
+            if (l.from === cur && idSet.has(l.to)) other = l.to;
+            else if (l.to === cur && idSet.has(l.from)) other = l.from;
+            if (other && !ranks.has(other)) {
+              ranks.set(other, ranks.get(cur) + 1);
+              q.push(other);
+            }
+          }
+        }
+      }
+      const maxR = ranks.size ? Math.max(...ranks.values()) : 0;
+      for (const id of ids) if (!ranks.has(id)) ranks.set(id, maxR + 1);
+      const cols = new Map();
+      for (const id of ids) {
+        const r = ranks.get(id);
+        if (!cols.has(r)) cols.set(r, []);
+        cols.get(r).push(id);
+      }
+      for (const arr of cols.values()) arr.sort(byLabel);
+      const maxH = Math.max(...[...cols.values()].map((c) => colHeight(c.length)), NODE_H);
+      const midY = maxH / 2;
+      const nodes = new Map();
+      const ranksSorted = [...cols.keys()].sort((a, b) => a - b);
+      ranksSorted.forEach((r, i) => placeColumn(nodes, cols.get(r), i * COL_GAP, midY));
+      return { nodes, edges: links };
+    }
+
+    function edgeGeometry(a, b) {
+      const aMidY = a.y + NODE_H / 2;
+      const bMidY = b.y + NODE_H / 2;
+      const forward = b.x >= a.x + NODE_W * 0.6;
+      const backward = a.x >= b.x + NODE_W * 0.6;
+      let x1, y1, x2, y2, c1, c2;
+      if (forward) {
+        x1 = a.x + NODE_W; y1 = aMidY;
+        x2 = b.x; y2 = bMidY;
+        const dx = Math.max(64, (x2 - x1) * 0.5);
+        c1 = x1 + dx; c2 = x2 - dx;
+      } else if (backward) {
+        x1 = a.x; y1 = aMidY;
+        x2 = b.x + NODE_W; y2 = bMidY;
+        const dx = Math.max(64, (x1 - x2) * 0.5);
+        c1 = x1 - dx; c2 = x2 + dx;
+      } else {
+        x1 = a.x + NODE_W; y1 = aMidY;
+        x2 = b.x + NODE_W; y2 = bMidY;
+        const bump = 44;
+        c1 = x1 + bump; c2 = x2 + bump;
+      }
+      return {
+        d: `M ${x1} ${y1} C ${c1} ${y1}, ${c2} ${y2}, ${x2} ${y2}`,
+        mx: (x1 + x2) / 2,
+        my: (y1 + y2) / 2,
+      };
+    }
+
+    function degreeOf(id) {
+      let n = 0;
+      for (const l of model.links) if (l.from === id || l.to === id) n += 1;
+      return n;
+    }
+
+    function focusSet() {
+      if (selection.kind === "object" && byId.has(selection.id)) {
+        return { dist: undirectedWithin(selection.id, hops), kind: "object" };
+      }
+      if (selection.kind === "context") {
+        const ids = new Set(objectsInContext(selection.id).map((o) => o.id));
+        return { ids, kind: "context" };
+      }
+      if (selection.kind === "action") {
+        const act = model.actions.find((a) => a.id === selection.id);
+        const ids = new Set([...(act?.objects || []), act?.actor].filter(Boolean));
+        return { ids, kind: "action" };
+      }
+      return { ids: new Set(), kind: "none" };
+    }
+
+    function seedSim() {
+      const seen = new Set();
+      for (const obj of model.objects) {
+        seen.add(obj.id);
+        if (simNodes.has(obj.id)) {
+          const n = simNodes.get(obj.id);
+          n.ctx = ctxOf(obj);
+          n.deg = degreeOf(obj.id);
+          n.r = 5.5 + Math.min(10, n.deg * 1.15);
+          if (n.z == null) n.z = 0;
+          if (n.vz == null) n.vz = 0;
+          continue;
+        }
+        const ctx = ctxOf(obj);
+        const home = ctxHome(ctx);
+        const ang = Math.random() * Math.PI * 2;
+        const tilt = (Math.random() - 0.5) * Math.PI;
+        const rad = 28 + Math.random() * 70;
+        simNodes.set(obj.id, {
+          id: obj.id,
+          x: home.x + Math.cos(ang) * rad,
+          y: home.y + Math.sin(ang) * rad,
+          z: (home.z || 0) + Math.sin(tilt) * rad * 0.8,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          pinned: false,
+          ctx,
+          deg: degreeOf(obj.id),
+          r: 5.5 + Math.min(10, degreeOf(obj.id) * 1.15),
+        });
+      }
+      for (const id of [...simNodes.keys()]) {
+        if (!seen.has(id)) simNodes.delete(id);
+      }
+    }
+
+    function tickSim() {
+      const nodes = [...simNodes.values()];
+      const n = nodes.length;
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          let dx = nodes[j].x - nodes[i].x;
+          let dy = nodes[j].y - nodes[i].y;
+          let dz = nodes[j].z - nodes[i].z;
+          let d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < 0.25) d2 = 0.25;
+          const d = Math.sqrt(d2);
+          let f = 3200 / d2;
+          if (d < nodes[i].r + nodes[j].r + 10) f *= 2.4;
+          const fx = (dx / d) * f;
+          const fy = (dy / d) * f;
+          const fz = (dz / d) * f;
+          if (!nodes[i].pinned) { nodes[i].vx -= fx; nodes[i].vy -= fy; nodes[i].vz -= fz; }
+          if (!nodes[j].pinned) { nodes[j].vx += fx; nodes[j].vy += fy; nodes[j].vz += fz; }
+        }
+      }
+      for (const l of model.links) {
+        const a = simNodes.get(l.from);
+        const b = simNodes.get(l.to);
+        if (!a || !b || a === b) continue;
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let dz = b.z - a.z;
+        const d = Math.hypot(dx, dy, dz) || 0.01;
+        const rest = 128 + (a.r + b.r);
+        const f = (d - rest) * 0.014;
+        const fx = (dx / d) * f;
+        const fy = (dy / d) * f;
+        const fz = (dz / d) * f;
+        if (!a.pinned) { a.vx += fx; a.vy += fy; a.vz += fz; }
+        if (!b.pinned) { b.vx -= fx; b.vy -= fy; b.vz -= fz; }
+      }
+      for (const node of nodes) {
+        if (node.pinned) { node.vx = 0; node.vy = 0; node.vz = 0; continue; }
+        const home = ctxHome(node.ctx);
+        node.vx += (home.x - node.x) * 0.005;
+        node.vy += (home.y - node.y) * 0.005;
+        node.vz += ((home.z || 0) - node.z) * 0.005;
+        node.vx *= 0.78;
+        node.vy *= 0.78;
+        node.vz *= 0.78;
+        node.x += node.vx;
+        node.y += node.vy;
+        node.z += node.vz;
+      }
+    }
+
+    function actionsTouchingPair(from, to) {
+      const found = [];
+      const seen = new Set();
+      const add = (act) => {
+        if (!act || seen.has(act.id)) return;
+        seen.add(act.id);
+        found.push(act);
+      };
+      for (const act of model.actions || []) {
+        const objs = act.objects || [];
+        if (act.actor === from && objs.includes(to)) add(act);
+        if (act.actor === to && objs.includes(from)) add(act);
+        for (const lid of act.links || []) {
+          const link = model.links.find((l) => l.id === lid);
+          if (!link) continue;
+          if ((link.from === from && link.to === to) || (link.from === to && link.to === from)) add(act);
+        }
+      }
+      return found;
+    }
+
+    function actionDirOnEdge(from, to, nodeId) {
+      if (!nodeId || !actionsTouchingPair(from, to).length) return "";
+      if (from === nodeId) return "act-out";
+      if (to === nodeId) return "act-in";
+      return "";
+    }
+
+    function actionEdges() {
+      const map = new Map();
+      const add = (from, to, act) => {
+        if (!from || !to || from === to) return;
+        if (!objectVisible(from) || !objectVisible(to)) return;
+        const key = `${from}->${to}`;
+        if (!map.has(key)) map.set(key, { from, to, labels: [] });
+        const slot = map.get(key);
+        if (!slot.labels.some((x) => x.id === act.id)) {
+          slot.labels.push({ id: act.id, label: act.label || act.id });
+        }
+      };
+      for (const act of model.actions || []) {
+        const targets = (act.objects || []).filter((id) => id && id !== act.actor);
+        if (act.actor && targets[0]) add(act.actor, targets[0], act);
+        else if (act.links && act.links[0]) {
+          const link = model.links.find((l) => l.id === act.links[0]);
+          if (link) add(link.from, link.to, act);
+        }
+      }
+      return [...map.values()];
+    }
+
+    function starClass(id, focus) {
+      if (focus.kind === "object") {
+        const d = focus.dist.get(id);
+        if (d == null) return "dim";
+        if (d <= 1) return "near";
+        if (d <= hops) return "far";
+        return "dim";
+      }
+      if (focus.ids && focus.ids.size) return focus.ids.has(id) ? "near" : "dim";
+      return "near";
+    }
+
+    function hexRgb(hex) {
+      const n = parseInt(String(hex || "#8899aa").slice(1), 16);
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    }
+
+    function camAxes() {
+      const cy = Math.cos(cam3.yaw);
+      const sy = Math.sin(cam3.yaw);
+      const cp = Math.cos(cam3.pitch);
+      const sp = Math.sin(cam3.pitch);
+      return {
+        right: { x: cy, y: 0, z: -sy },
+        up: { x: sy * sp, y: cp, z: -cy * sp },
+      };
+    }
+
+    function project3(p, w, h) {
+      const rx = p.x - cam3.target.x;
+      const ry = p.y - cam3.target.y;
+      const rz = p.z - cam3.target.z;
+      const cy = Math.cos(cam3.yaw);
+      const sy = Math.sin(cam3.yaw);
+      const cp = Math.cos(cam3.pitch);
+      const sp = Math.sin(cam3.pitch);
+      const x1 = rx * cy - rz * sy;
+      const z1 = rx * sy + rz * cy;
+      const y2 = ry * cp - z1 * sp;
+      const z2 = ry * sp + z1 * cp + cam3.dist;
+      if (z2 < 12) return null;
+      const s = cam3.fov / z2;
+      return { x: w / 2 + x1 * s, y: h / 2 + y2 * s, z: z2, s };
+    }
+
+    function ensureSpaceSize() {
+      const w = Math.max(stageEl.clientWidth, 1);
+      const h = Math.max(stageEl.clientHeight, 1);
+      if (spaceEl.width !== w || spaceEl.height !== h) {
+        spaceEl.width = w;
+        spaceEl.height = h;
+      }
+      return { w, h };
+    }
+
+    function seedFarStars() {
+      if (starSeeds.length) return;
+      for (let i = 0; i < 420; i++) {
+        const u = Math.random();
+        const v = Math.random();
+        const theta = Math.acos(2 * u - 1);
+        const phi = v * Math.PI * 2;
+        const R = 1600 + Math.random() * 900;
+        starSeeds.push({
+          x: R * Math.sin(theta) * Math.cos(phi),
+          y: R * Math.cos(theta),
+          z: R * Math.sin(theta) * Math.sin(phi),
+          r: Math.random() < 0.1 ? 1.4 : 0.5 + Math.random() * 0.7,
+          a: 0.22 + Math.random() * 0.55,
+          tw: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+
+    function paintGalaxy() {
+      const { w, h } = ensureSpaceSize();
+      const ctx = spaceEl.getContext("2d");
+      const t = performance.now() / 1000;
+      ctx.clearRect(0, 0, w, h);
+      const sky = ctx.createRadialGradient(w * 0.5, h * 0.42, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+      sky.addColorStop(0, "#12162c");
+      sky.addColorStop(0.45, "#080a14");
+      sky.addColorStop(1, "#030308");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      seedFarStars();
+      ctx.save();
+      for (const s of starSeeds) {
+        const p = project3(s, w, h);
+        if (!p) continue;
+        const tw = 0.55 + 0.45 * Math.sin(t * 0.7 + s.tw);
+        ctx.fillStyle = `rgba(230,236,255,${s.a * tw})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      const focus = focusSet();
+      const nebulae = [];
+      for (const cname of CONTEXT_ORDER) {
+        if (!ctxVisible(cname)) continue;
+        const members = [...simNodes.values()].filter((n) => n.ctx === cname);
+        if (!members.length) continue;
+        const c = {
+          x: members.reduce((s, n) => s + n.x, 0) / members.length,
+          y: members.reduce((s, n) => s + n.y, 0) / members.length,
+          z: members.reduce((s, n) => s + n.z, 0) / members.length,
+        };
+        const p = project3(c, w, h);
+        if (!p) continue;
+        nebulae.push({ p, hex: hexForContext(cname), z: p.z });
+      }
+      nebulae.sort((a, b) => b.z - a.z);
+      for (const neb of nebulae) {
+        const rgb = hexRgb(neb.hex);
+        const rad = 130 * neb.p.s;
+        const g = ctx.createRadialGradient(neb.p.x, neb.p.y, 0, neb.p.x, neb.p.y, rad);
+        g.addColorStop(0, `rgba(${rgb.r},${rgb.g},${rgb.b},0.16)`);
+        g.addColorStop(0.45, `rgba(${rgb.r},${rgb.g},${rgb.b},0.05)`);
+        g.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(neb.p.x, neb.p.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const links = [];
+      for (const l of model.links) {
+        const a = simNodes.get(l.from);
+        const b = simNodes.get(l.to);
+        if (!a || !b) continue;
+        if (!objectVisible(a.id) || !objectVisible(b.id)) continue;
+        const pa = project3(a, w, h);
+        const pb = project3(b, w, h);
+        if (!pa || !pb) continue;
+        const sa = starClass(a.id, focus);
+        const sb = starClass(b.id, focus);
+        let alpha = 0.12;
+        let width = 1;
+        if (sa === "dim" || sb === "dim") alpha = 0.04;
+        else if (sa === "near" && sb === "near") { alpha = 0.38; width = 1.4; }
+        links.push({ pa, pb, z: (pa.z + pb.z) / 2, alpha, width });
+      }
+      links.sort((a, b) => b.z - a.z);
+      for (const l of links) {
+        ctx.strokeStyle = `rgba(190, 210, 255,${l.alpha})`;
+        ctx.lineWidth = l.width;
+        ctx.beginPath();
+        ctx.moveTo(l.pa.x, l.pa.y);
+        ctx.lineTo(l.pb.x, l.pb.y);
+        ctx.stroke();
+      }
+
+      const sprites = [];
+      for (const n of simNodes.values()) {
+        const obj = byId.get(n.id);
+        if (!obj || !objectVisible(n.id)) continue;
+        const p = project3(n, w, h);
+        if (!p) continue;
+        sprites.push({ n, obj, p, sc: starClass(n.id, focus) });
+      }
+      sprites.sort((a, b) => b.p.z - a.p.z);
+      ctx.font = "500 12px IBM Plex Sans, ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (const { n, obj, p, sc } of sprites) {
+        const selected = selection.kind === "object" && selection.id === n.id;
+        const rgb = hexRgb(hexForContext(n.ctx));
+        const alpha = selected ? 1 : sc === "near" ? 0.95 : sc === "far" ? 0.42 : 0.16;
+        const rad = Math.max(2.2, n.r * p.s * 0.95);
+        const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad * 3.4);
+        halo.addColorStop(0, `rgba(${rgb.r},${rgb.g},${rgb.b},${0.55 * alpha})`);
+        halo.addColorStop(0.4, `rgba(${rgb.r},${rgb.g},${rgb.b},${0.16 * alpha})`);
+        halo.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0)`);
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rad * 3.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},${alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255,255,255,${0.82 * alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(1.1, rad * 0.38), 0, Math.PI * 2);
+        ctx.fill();
+        if (selected) {
+          ctx.strokeStyle = "rgba(255,255,255,0.85)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, rad + 4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        if (sc !== "dim" || selected) {
+          ctx.fillStyle = `rgba(232,237,244,${selected ? 1 : sc === "near" ? 0.9 : 0.5})`;
+          ctx.font = `${selected ? 600 : 500} ${Math.max(10, Math.min(15, 11 * p.s))}px IBM Plex Sans, ui-sans-serif, system-ui, sans-serif`;
+          ctx.fillText(obj.label, p.x, p.y + rad + 6);
+        }
+      }
+
+      if (!showActions) return;
+      ctx.textBaseline = "middle";
+      ctx.font = "500 10px IBM Plex Sans, ui-sans-serif, system-ui, sans-serif";
+      for (const edge of actionEdges()) {
+        const a = simNodes.get(edge.from);
+        const b = simNodes.get(edge.to);
+        if (!a || !b) continue;
+        const sa = starClass(a.id, focus);
+        const sb = starClass(b.id, focus);
+        if (sa === "dim" && sb === "dim") continue;
+        const pa = project3(a, w, h);
+        const pb = project3(b, w, h);
+        if (!pa || !pb) continue;
+        const mx = (pa.x + pb.x) / 2;
+        const my = (pa.y + pb.y) / 2;
+        const dx = pb.x - pa.x;
+        const dy = pb.y - pa.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const ox = (-dy / len) * 9;
+        const oy = (dx / len) * 9;
+        const selectedAct = selection.kind === "action";
+        edge.labels.forEach((lab, i) => {
+          const on = selectedAct && selection.id === lab.id;
+          const lift = (i - (edge.labels.length - 1) / 2) * 11;
+          ctx.fillStyle = on ? "rgba(255,216,154,0.95)" : "rgba(224,175,104,0.82)";
+          ctx.strokeStyle = "rgba(4,5,10,0.85)";
+          ctx.lineWidth = 3.5;
+          ctx.strokeText(lab.label, mx + ox, my + oy + lift);
+          ctx.fillText(lab.label, mx + ox, my + oy + lift);
+        });
+      }
+    }
+
+    function paintGraph2d() {
+      const focus = focusSet();
+      const neb = [];
+      for (const cname of CONTEXT_ORDER) {
+        if (!ctxVisible(cname)) continue;
+        const members = [...simNodes.values()].filter((n) => n.ctx === cname);
+        if (!members.length) continue;
+        const cx = members.reduce((s, n) => s + n.x, 0) / members.length;
+        const cy = members.reduce((s, n) => s + n.y, 0) / members.length;
+        const hex = hexForContext(cname);
+        neb.push(`<circle class="nebula" cx="${cx}" cy="${cy}" r="118" fill="${hex}" opacity="0.07" />`);
+        neb.push(`<circle class="nebula" cx="${cx}" cy="${cy}" r="62" fill="${hex}" opacity="0.08" />`);
+      }
+      nebulaeEl.innerHTML = neb.join("");
+
+      const parts = [];
+      const struct = new Set(model.links.map((l) => `${l.from}->${l.to}`));
+      for (const l of model.links) {
+        const a = simNodes.get(l.from);
+        const b = simNodes.get(l.to);
+        if (!a || !b) continue;
+        if (!objectVisible(a.id) || !objectVisible(b.id)) continue;
+        const sa = starClass(a.id, focus);
+        const sb = starClass(b.id, focus);
+        let cls = "filament";
+        if (sa === "dim" || sb === "dim") cls += " far";
+        else if (sa === "near" && sb === "near") cls += " hi";
+        parts.push(`<line class="${cls}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" />`);
+      }
+      const acts = showActions ? actionEdges() : [];
+      for (const edge of acts) {
+        const a = simNodes.get(edge.from);
+        const b = simNodes.get(edge.to);
+        if (!a || !b) continue;
+        const sa = starClass(a.id, focus);
+        const sb = starClass(b.id, focus);
+        if (sa === "dim" && sb === "dim") continue;
+        const key = `${edge.from}->${edge.to}`;
+        const rev = `${edge.to}->${edge.from}`;
+        if (!struct.has(key) && !struct.has(rev)) {
+          parts.push(`<line class="filament act" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" />`);
+        }
+      }
+      for (const n of simNodes.values()) {
+        const obj = byId.get(n.id);
+        if (!obj || !objectVisible(n.id)) continue;
+        const selected = selection.kind === "object" && selection.id === n.id;
+        const sc = starClass(n.id, focus);
+        parts.push(`<g class="star-hit" data-kind="object" data-id="${esc(n.id)}" data-selected="${selected ? "1" : "0"}" data-far="${sc === "far" ? "1" : "0"}" data-dim="${sc === "dim" ? "1" : "0"}" style="--ctx:${ctxColor(n.ctx)}" transform="translate(${n.x} ${n.y})">
+          <circle class="star-halo" r="${n.r * 2.35}" />
+          <circle class="star-core" r="${n.r}" filter="url(#star-glow)" />
+          <text class="star-label" text-anchor="middle" y="${n.r + 14}">${esc(obj.label)}</text>
+        </g>`);
+      }
+      for (const edge of acts) {
+        const a = simNodes.get(edge.from);
+        const b = simNodes.get(edge.to);
+        if (!a || !b) continue;
+        const sa = starClass(a.id, focus);
+        const sb = starClass(b.id, focus);
+        if (sa === "dim" && sb === "dim") continue;
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const ox = (-dy / len) * 10;
+        const oy = (dx / len) * 10;
+        edge.labels.forEach((lab, i) => {
+          const on = selection.kind === "action" && selection.id === lab.id;
+          const lift = (i - (edge.labels.length - 1) / 2) * 11;
+          parts.push(`<text class="act-label" data-kind="action" data-id="${esc(lab.id)}" data-on="${on ? "1" : "0"}" text-anchor="middle" x="${mx + ox}" y="${my + oy + lift + 3}">${esc(lab.label)}</text>`);
+        });
+      }
+      viewport.innerHTML = parts.join("");
+    }
+
+    function paintStarfield2d() {
+      const w = Math.max(stageEl.clientWidth, 1);
+      const h = Math.max(stageEl.clientHeight, 1);
+      if (starsEl.width !== w || starsEl.height !== h) {
+        starsEl.width = w;
+        starsEl.height = h;
+      }
+      if (!starSeeds2d.length) {
+        for (let i = 0; i < 220; i++) {
+          starSeeds2d.push({
+            x: Math.random(),
+            y: Math.random(),
+            r: Math.random() < 0.12 ? 1.3 : 0.55 + Math.random() * 0.7,
+            a: 0.18 + Math.random() * 0.55,
+            tw: Math.random() * Math.PI * 2,
+          });
+        }
+      }
+      const ctx = starsEl.getContext("2d");
+      ctx.clearRect(0, 0, w, h);
+      const t = performance.now() / 1000;
+      for (const s of starSeeds2d) {
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(230,236,255,${s.a * (0.55 + 0.45 * Math.sin(t * 0.7 + s.tw))})`;
+        ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function simBounds2d(nodes) {
+      if (!nodes.length) return null;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const n of nodes) {
+        const pad = (n.r || 8) + 36;
+        minX = Math.min(minX, n.x - pad);
+        minY = Math.min(minY, n.y - pad);
+        maxX = Math.max(maxX, n.x + pad);
+        maxY = Math.max(maxY, n.y + pad);
+      }
+      return { minX, minY, maxX, maxY };
+    }
+
+    function cameraForBounds2d(b, { center = null, kMax = 2.4, kMin = 0.28 } = {}) {
+      if (!b) return null;
+      const pad = 72;
+      const bw = Math.max(80, b.maxX - b.minX + pad * 2);
+      const bh = Math.max(80, b.maxY - b.minY + pad * 2);
+      const cw = Math.max(canvas.clientWidth, 1);
+      const ch = Math.max(canvas.clientHeight, 1);
+      const k = Math.min(kMax, Math.max(kMin, Math.min(cw / bw, ch / bh)));
+      const cx = center ? center.x : (b.minX + b.maxX) / 2;
+      const cy = center ? center.y : (b.minY + b.maxY) / 2;
+      return { k, x: cw / 2 - cx * k, y: ch / 2 - cy * k };
+    }
+
+    function animateView2d(x, y, k) {
+      if (camAnim) cancelAnimationFrame(camAnim);
+      const sx = view.x, sy = view.y, sk = view.k;
+      const t0 = performance.now();
+      const dur = 420;
+      function step(now) {
+        const t = Math.min(1, (now - t0) / dur);
+        const e = 1 - (1 - t) ** 3;
+        view.x = sx + (x - sx) * e;
+        view.y = sy + (y - sy) * e;
+        view.k = sk + (k - sk) * e;
+        applyView();
+        camAnim = t < 1 ? requestAnimationFrame(step) : 0;
+      }
+      camAnim = requestAnimationFrame(step);
+    }
+
+    function focusGraph2d({ toggle = false } = {}) {
+      if (mode !== "graph") return;
+      if (toggle && galaxyZoomed) {
+        galaxyZoomed = false;
+        const cam = cameraForBounds2d(simBounds2d([...simNodes.values()]));
+        if (cam) animateView2d(cam.x, cam.y, cam.k);
+        return;
+      }
+      const node = selection.kind === "object" ? simNodes.get(selection.id) : null;
+      const locals = nodesForFocus();
+      const cam = cameraForBounds2d(simBounds2d(locals.length ? locals : [...simNodes.values()]), {
+        center: node,
+        kMax: 2.6,
+      });
+      if (!cam) return;
+      galaxyZoomed = true;
+      animateView2d(cam.x, cam.y, cam.k);
+    }
+
+    function fitGraph2d() {
+      const cam = cameraForBounds2d(simBounds2d([...simNodes.values()]));
+      if (!cam) { view.x = 0; view.y = 0; view.k = 1; applyView(); return; }
+      view.x = cam.x; view.y = cam.y; view.k = cam.k;
+      applyView();
+    }
+
+    function loopForce() {
+      if (mode !== "galaxy" && mode !== "graph") { simRaf = 0; return; }
+      if (mode === "galaxy" && idleSpin && !dragging && !nodeDrag && !camAnim) cam3.yaw += 0.00115;
+      tickSim();
+      if (mode === "galaxy") paintGalaxy();
+      else {
+        paintGraph2d();
+        paintStarfield2d();
+      }
+      simRaf = requestAnimationFrame(loopForce);
+    }
+
+    function startGalaxy() {
+      seedSim();
+      if (mode === "galaxy") seedFarStars();
+      for (let i = 0; i < 56; i++) tickSim();
+      if (!simRaf) simRaf = requestAnimationFrame(loopForce);
+    }
+
+    function stopGalaxy() {
+      if (simRaf) cancelAnimationFrame(simRaf);
+      simRaf = 0;
+    }
+
+    function clusterRadius(nodes, target) {
+      let r = 90;
+      for (const n of nodes) {
+        r = Math.max(r, Math.hypot(n.x - target.x, n.y - target.y, n.z - target.z));
+      }
+      return r;
+    }
+
+    function fitDistFor(nodes, target) {
+      return Math.min(1600, Math.max(320, clusterRadius(nodes, target) * 2.55));
+    }
+
+    function animateCam(to) {
+      if (camAnim) cancelAnimationFrame(camAnim);
+      const from = {
+        x: cam3.target.x, y: cam3.target.y, z: cam3.target.z,
+        yaw: cam3.yaw, pitch: cam3.pitch, dist: cam3.dist,
+      };
+      const dest = {
+        x: to.target ? to.target.x : from.x,
+        y: to.target ? to.target.y : from.y,
+        z: to.target ? to.target.z : from.z,
+        yaw: to.yaw == null ? from.yaw : to.yaw,
+        pitch: to.pitch == null ? from.pitch : to.pitch,
+        dist: to.dist == null ? from.dist : to.dist,
+      };
+      const t0 = performance.now();
+      const dur = 480;
+      function step(now) {
+        const t = Math.min(1, (now - t0) / dur);
+        const e = 1 - (1 - t) ** 3;
+        cam3.target.x = from.x + (dest.x - from.x) * e;
+        cam3.target.y = from.y + (dest.y - from.y) * e;
+        cam3.target.z = from.z + (dest.z - from.z) * e;
+        cam3.yaw = from.yaw + (dest.yaw - from.yaw) * e;
+        cam3.pitch = from.pitch + (dest.pitch - from.pitch) * e;
+        cam3.dist = from.dist + (dest.dist - from.dist) * e;
+        camAnim = t < 1 ? requestAnimationFrame(step) : 0;
+      }
+      camAnim = requestAnimationFrame(step);
+    }
+
+    function nodesForFocus() {
+      if (selection.kind === "object" && byId.has(selection.id)) {
+        const dist = undirectedWithin(selection.id, hops);
+        return [...dist.keys()].map((id) => simNodes.get(id)).filter(Boolean);
+      }
+      if (selection.kind === "context") {
+        return objectsInContext(selection.id).map((o) => simNodes.get(o.id)).filter(Boolean);
+      }
+      if (selection.kind === "action") {
+        const act = model.actions.find((a) => a.id === selection.id);
+        const ids = [...(act?.objects || []), act?.actor].filter(Boolean);
+        return ids.map((id) => simNodes.get(id)).filter(Boolean);
+      }
+      return [...simNodes.values()];
+    }
+
+    function focusGalaxySelection({ toggle = false } = {}) {
+      if (mode !== "galaxy") return;
+      if (toggle && galaxyZoomed) {
+        galaxyZoomed = false;
+        animateCam({ target: { x: 0, y: 0, z: 0 }, dist: fitDistFor([...simNodes.values()], { x: 0, y: 0, z: 0 }) });
+        return;
+      }
+      const locals = nodesForFocus();
+      const node = selection.kind === "object" ? simNodes.get(selection.id) : null;
+      const target = node
+        ? { x: node.x, y: node.y, z: node.z }
+        : locals.length
+          ? {
+              x: locals.reduce((s, n) => s + n.x, 0) / locals.length,
+              y: locals.reduce((s, n) => s + n.y, 0) / locals.length,
+              z: locals.reduce((s, n) => s + n.z, 0) / locals.length,
+            }
+          : { x: 0, y: 0, z: 0 };
+      galaxyZoomed = true;
+      animateCam({ target, dist: fitDistFor(locals.length ? locals : [...simNodes.values()], target) });
+    }
+
+    function fitGalaxy() {
+      cam3.target = { x: 0, y: 0, z: 0 };
+      cam3.dist = fitDistFor([...simNodes.values()], cam3.target);
+      cam3.pitch = 0.32;
+    }
+
+    function zoomBy(factor) {
+      if (mode === "galaxy") {
+        const next = Math.min(1800, Math.max(160, cam3.dist / factor));
+        animateCam({ dist: next });
+        return;
+      }
+      if (mode === "graph") {
+        const cw = Math.max(canvas.clientWidth, 1);
+        const ch = Math.max(canvas.clientHeight, 1);
+        let mx = cw / 2;
+        let my = ch / 2;
+        if (selection.kind === "object") {
+          const n = simNodes.get(selection.id);
+          if (n) {
+            mx = n.x * view.k + view.x;
+            my = n.y * view.k + view.y;
+          }
+        }
+        const next = Math.min(2.8, Math.max(0.2, view.k * factor));
+        animateView2d(mx - ((mx - view.x) / view.k) * next, my - ((my - view.y) / view.k) * next, next);
+        return;
+      }
+      const cw = Math.max(canvas.clientWidth, 1);
+      const ch = Math.max(canvas.clientHeight, 1);
+      const mx = cw / 2;
+      const my = ch / 2;
+      const next = Math.min(2.8, Math.max(0.2, view.k * factor));
+      const gx = (mx - view.x) / view.k;
+      const gy = (my - view.y) / view.k;
+      view.x = mx - gx * next;
+      view.y = my - gy * next;
+      view.k = next;
+      applyView();
+    }
+
+    function pickStarAt(sx, sy) {
+      const w = spaceEl.width;
+      const h = spaceEl.height;
+      let best = null;
+      let bestD = 18;
+      let bestZ = 1e9;
+      for (const n of simNodes.values()) {
+        if (!objectVisible(n.id)) continue;
+        const p = project3(n, w, h);
+        if (!p) continue;
+        const hit = Math.max(12, n.r * p.s * 2);
+        const d = Math.hypot(p.x - sx, p.y - sy);
+        if (d <= hit && (d < bestD - 0.5 || (Math.abs(d - bestD) < 0.5 && p.z < bestZ))) {
+          best = n;
+          bestD = d;
+          bestZ = p.z;
+        }
+      }
+      return best;
+    }
+
+    function worldFromEvent(ev) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (ev.clientX - rect.left - view.x) / view.k,
+        y: (ev.clientY - rect.top - view.y) / view.k,
+      };
+    }
+
+    function updateChrome() {
+      const phrase = mode === "galaxy"
+        ? `3D galaxy · ${hopsPhrase(hops)} focus`
+        : mode === "graph"
+          ? `2D graph · ${hopsPhrase(hops)} focus`
+          : hopsPhrase(hops);
+      srcLabel.textContent = `source: ontology.yaml · ${phrase}`;
+      hintEl.textContent = mode === "galaxy"
+        ? "click a star to fly in · click again to pull back · drag space to orbit · scroll to dolly"
+        : mode === "graph"
+          ? "click a star to center · click again to zoom out · drag to pin · +/− zoom"
+          : "↑↓ hops · hover a line for actions · click a node to walk";
+      modeMapBtn.dataset.on = mode === "map" ? "1" : "0";
+      modeGraphBtn.dataset.on = mode === "graph" ? "1" : "0";
+      modeGalaxyBtn.dataset.on = mode === "galaxy" ? "1" : "0";
+      stageEl.dataset.mode = mode;
+    }
+
+    function setMode(next, { fromUrl = false } = {}) {
+      if (next !== "map" && next !== "galaxy" && next !== "graph") return;
+      mode = next;
+      hideEdgeTip();
+      updateChrome();
+      if (!fromUrl) {
+        const url = new URL(location.href);
+        if (mode === "galaxy") url.searchParams.set("view", "galaxy");
+        else if (mode === "graph") url.searchParams.set("view", "graph");
+        else url.searchParams.delete("view");
+        history.replaceState(null, "", url);
+      }
+      if (mode === "galaxy" || mode === "graph") {
+        galaxyZoomed = false;
+        startGalaxy();
+        skipFit = false;
+        if (mode === "galaxy") fitGalaxy();
+        else fitGraph2d();
+      } else {
+        stopGalaxy();
+        nebulaeEl.innerHTML = "";
+        skipFit = false;
+        renderGraph();
+      }
+      pushControl();
+    }
+
+    function renderGraph() {
+      if (mode === "galaxy" || mode === "graph") {
+        seedSim();
+        if (!simRaf) startGalaxy();
+        else if (mode === "galaxy") paintGalaxy();
+        else paintGraph2d();
+        if (!skipFit) {
+          if (mode === "galaxy") fitGalaxy();
+          else fitGraph2d();
+        }
+        skipFit = true;
+        return;
+      }
+      let packed;
+      let touched = new Set();
+      if (selection.kind === "object" && byId.has(selection.id)) {
+        packed = layoutNeighborhood(selection.id, hops);
+      } else if (selection.kind === "context") {
+        packed = layoutContext(selection.id);
+      } else if (selection.kind === "action") {
+        const act = model.actions.find((a) => a.id === selection.id);
+        packed = act ? layoutAction(act) : { nodes: new Map(), edges: [] };
+        touched = packed.touched || new Set();
+      } else {
+        packed = { nodes: new Map(), edges: [] };
+      }
+
+      const parts = [];
+      let labelN = 0;
+      const focusId = selection.kind === "object" ? selection.id : "";
+      for (const edge of packed.edges) {
+        const a = packed.nodes.get(edge.from);
+        const b = packed.nodes.get(edge.to);
+        if (!a || !b) continue;
+        const dir = actionDirOnEdge(edge.from, edge.to, focusId);
+        const cls = (edge.synth ? "edge synth" : "edge") + (dir ? ` ${dir}` : "");
+        const marker = dir === "act-out" ? "url(#arr-out)" : dir === "act-in" ? "url(#arr-in)" : "url(#arr)";
+        if (edge.from === edge.to) {
+          const x = a.x + NODE_W / 2;
+          const y = a.y;
+          const d = `M ${x} ${y} C ${x + 8} ${y - 36}, ${a.x + NODE_W + 28} ${y - 28}, ${a.x + NODE_W} ${a.y + 10}`;
+          parts.push(`<g class="edge-wrap" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}">
+            <path class="edge-hit" d="${d}" />
+            <path class="${cls}" d="${d}" marker-end="${marker}" />
+          </g>`);
+          if (edge.label) {
+            parts.push(`<text class="e-label${dir ? ` ${dir}` : ""}" x="${a.x + NODE_W + 8}" y="${y - 30}">${esc(edge.label)}</text>`);
+          }
+          continue;
+        }
+        const g = edgeGeometry(a, b);
+        parts.push(`<g class="edge-wrap" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}">
+          <path class="edge-hit" d="${g.d}" />
+          <path class="${cls}" d="${g.d}" marker-end="${marker}" />
+        </g>`);
+        if (edge.label && !edge.synth) {
+          const lift = ((labelN++ % 3) - 1) * 11;
+          parts.push(`<text class="e-label${dir ? ` ${dir}` : ""}" text-anchor="middle" x="${g.mx}" y="${g.my + lift - 4}">${esc(edge.label)}</text>`);
+        }
+      }
+
+      for (const n of packed.nodes.values()) {
+        const obj = byId.get(n.id);
+        if (!obj) continue;
+        const ctx = ctxOf(obj);
+        const selected = selection.kind === "object" && selection.id === n.id;
+        const isTouched = touched.size ? touched.has(n.id) : false;
+        const far = (n.dist || 0) >= 2;
+        const meta = [ctx, ...(obj.tags || []).slice(0, 1)].filter((v, i, arr) => arr.indexOf(v) === i).join(" · ");
+        parts.push(`<g class="node-hit" data-kind="object" data-id="${esc(n.id)}" data-selected="${selected ? "1" : "0"}" data-touched="${isTouched ? "1" : "0"}" data-far="${far ? "1" : "0"}" style="--ctx:${ctxColor(ctx)}" transform="translate(${n.x} ${n.y})">
+          <rect class="node-box" width="${NODE_W}" height="${NODE_H}" rx="8" />
+          <rect class="swatch" x="0" y="8" width="4" height="${NODE_H - 16}" rx="2" />
+          <text class="n-label" x="14" y="21">${esc(obj.label)}</text>
+          <text class="n-meta" x="14" y="38">${esc(meta)}</text>
+        </g>`);
+      }
+      viewport.innerHTML = parts.join("");
+      bindMapEdgeHovers();
+      if (!skipFit) fitGraph(packed.nodes);
+      skipFit = false;
+    }
+
+    const edgeTip = document.getElementById("edge-tip");
+    let edgeTipHide = 0;
+
+    function hideEdgeTip() {
+      edgeTip.hidden = true;
+      edgeTip.innerHTML = "";
+    }
+
+    function placeEdgeTip(clientX, clientY) {
+      const pad = 12;
+      edgeTip.style.left = `${Math.min(window.innerWidth - edgeTip.offsetWidth - 8, clientX + pad)}px`;
+      edgeTip.style.top = `${Math.min(window.innerHeight - edgeTip.offsetHeight - 8, clientY + pad)}px`;
+    }
+
+    function fillEdgeTip(from, to) {
+      const acts = actionsTouchingPair(from, to);
+      if (!acts.length) return false;
+      const a = byId.get(from);
+      const b = byId.get(to);
+      edgeTip.innerHTML = `<div class="tip-kicker">${esc(a ? a.label : from)} → ${esc(b ? b.label : to)}</div>`
+        + acts.map((act) => `<button type="button" data-kind="action" data-id="${esc(act.id)}">${esc(act.label)}</button>`).join("");
+      return true;
+    }
+
+    function bindMapEdgeHovers() {
+      hideEdgeTip();
+      viewport.querySelectorAll(".edge-wrap").forEach((g) => {
+        g.addEventListener("pointerenter", (ev) => {
+          if (mode !== "map") return;
+          clearTimeout(edgeTipHide);
+          if (!fillEdgeTip(g.dataset.from, g.dataset.to)) {
+            hideEdgeTip();
+            return;
+          }
+          edgeTip.hidden = false;
+          placeEdgeTip(ev.clientX, ev.clientY);
+        });
+        g.addEventListener("pointermove", (ev) => {
+          if (edgeTip.hidden) return;
+          placeEdgeTip(ev.clientX, ev.clientY);
+        });
+        g.addEventListener("pointerleave", () => {
+          edgeTipHide = setTimeout(hideEdgeTip, 160);
+        });
+      });
+    }
+    edgeTip.addEventListener("pointerenter", () => clearTimeout(edgeTipHide));
+    edgeTip.addEventListener("pointerleave", () => { edgeTipHide = setTimeout(hideEdgeTip, 120); });
+    edgeTip.addEventListener("click", onPick);
+
+    function fitGraph(nodes) {
+      if (!nodes.size) {
+        view.x = 0; view.y = 0; view.k = 1; applyView();
+        return;
+      }
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const n of nodes.values()) {
+        minX = Math.min(minX, n.x);
+        minY = Math.min(minY, n.y);
+        maxX = Math.max(maxX, n.x + NODE_W);
+        maxY = Math.max(maxY, n.y + NODE_H);
+      }
+      const pad = 88;
+      const w = maxX - minX + pad * 2;
+      const h = maxY - minY + pad * 2;
+      const cw = Math.max(canvas.clientWidth, 1);
+      const ch = Math.max(canvas.clientHeight, 1);
+      const k = Math.min(1.15, cw / w, ch / h);
+      view.k = k;
+      const focus = selection.kind === "object" ? nodes.get(selection.id) : null;
+      if (focus) {
+        const cx = focus.x + NODE_W / 2;
+        const cy = focus.y + NODE_H / 2;
+        view.x = cw / 2 - cx * k;
+        view.y = ch / 2 - cy * k;
+      } else {
+        view.x = (cw - w * k) / 2 - (minX - pad) * k;
+        view.y = (ch - h * k) / 2 - (minY - pad) * k;
+      }
+      applyView();
+    }
+
+    function linkLine(link, side) {
+      const other = side === "in" ? link.from : link.to;
+      const obj = byId.get(other);
+      const name = obj ? obj.label : other;
+      return `<button type="button" class="rel" data-kind="object" data-id="${esc(other)}">
+        <span class="verb">${esc(link.label)}</span> ${esc(name)}
+      </button>`;
+    }
+
+    function renderInspector() {
+      if (selection.kind === "action") {
+        const act = model.actions.find((a) => a.id === selection.id);
+        if (!act) { inspector.innerHTML = `<p class="placeholder">Unknown action.</p>`; return; }
+        const actor = act.actor ? byId.get(act.actor) : null;
+        inspector.innerHTML = `
+          <p class="insp-kicker">Action</p>
+          <h2 class="insp-title">${esc(act.label)}</h2>
+          <p class="insp-id">${esc(act.id)}</p>
+          <p class="prose">${esc((act.description || "").trim())}</p>
+          ${actor ? `<div class="block"><h3>Actor</h3>
+            <button type="button" class="rel" data-kind="object" data-id="${esc(actor.id)}">${esc(actor.label)}</button>
+          </div>` : ""}
+          <div class="block"><h3>Touches</h3>
+            ${(act.objects || []).map((id) => {
+              const o = byId.get(id);
+              return `<button type="button" class="rel" data-kind="object" data-id="${esc(id)}">${esc(o ? o.label : id)}</button>`;
+            }).join("") || `<span class="placeholder">None</span>`}
+          </div>
+          <div class="block"><h3>Uses links</h3>
+            ${(act.links || []).map((lid) => {
+              const link = model.links.find((l) => l.id === lid);
+              if (!link) return `<div class="pre">${esc(lid)}</div>`;
+              return `<button type="button" class="rel" data-kind="object" data-id="${esc(link.from)}">
+                ${esc(byId.get(link.from)?.label || link.from)}
+                <span class="verb">${esc(link.label)}</span>
+                ${esc(byId.get(link.to)?.label || link.to)}
+              </button>`;
+            }).join("") || `<span class="placeholder">None listed</span>`}
+          </div>
+          ${act.preconditions ? `<div class="block"><h3>Preconditions</h3><div class="pre">${esc(act.preconditions)}</div></div>` : ""}
+          ${act.effects ? `<div class="block"><h3>Effects</h3><div class="pre">${esc(act.effects)}</div></div>` : ""}
+        `;
+        return;
+      }
+
+      if (selection.kind === "context") {
+        const items = objectsInContext(selection.id);
+        inspector.innerHTML = `
+          <p class="insp-kicker">Context</p>
+          <h2 class="insp-title">${esc(selection.id)}</h2>
+          <p class="prose">${items.length} object${items.length === 1 ? "" : "s"} · links shown only when both ends live here.</p>
+          <div class="block"><h3>Objects</h3>
+            ${items.map((o) => `<button type="button" class="rel" data-kind="object" data-id="${esc(o.id)}">${esc(o.label)}</button>`).join("")}
+          </div>
+        `;
+        return;
+      }
+
+      const obj = byId.get(selection.id);
+      if (!obj) { inspector.innerHTML = `<p class="placeholder">Select an object or action.</p>`; return; }
+      const ctx = ctxOf(obj);
+      const tags = (obj.tags || []).filter((t) => t.toLowerCase() !== String(ctx).toLowerCase());
+      const inbound = model.links.filter((l) => l.to === obj.id);
+      const outbound = model.links.filter((l) => l.from === obj.id);
+      const acts = model.actions.filter((a) => a.actor === obj.id || (a.objects || []).includes(obj.id));
+      const props = obj.properties || [];
+      inspector.innerHTML = `
+        <p class="insp-kicker">Object</p>
+        <h2 class="insp-title">${esc(obj.label)}</h2>
+        <p class="insp-id">${esc(obj.id)}</p>
+        <div class="badges">
+          <span class="badge ctx" style="--ctx:${ctxColor(ctx)}">${esc(ctx)}</span>
+          ${tags.map((t) => `<span class="badge">${esc(t)}</span>`).join("")}
+        </div>
+        <p class="prose">${esc((obj.description || "").trim())}</p>
+        ${props.length ? `<div class="block"><h3>Properties</h3>
+          <table>
+            <thead><tr><th>Name</th><th>Type</th><th></th></tr></thead>
+            <tbody>
+              ${props.map((p) => `<tr>
+                <td>${esc(p.label || p.id)}${p.required ? " *" : ""}</td>
+                <td>${esc(p.type || "string")}${p.enum_values ? `<div class="enums">${esc(p.enum_values.join(" · "))}</div>` : ""}</td>
+                <td>${esc(p.description || "")}</td>
+              </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>` : ""}
+        <div class="block"><h3>Inbound</h3>
+          ${inbound.length ? inbound.map((l) => linkLine(l, "in")).join("") : `<span class="placeholder">None</span>`}
+        </div>
+        <div class="block"><h3>Outbound</h3>
+          ${outbound.length ? outbound.map((l) => linkLine(l, "out")).join("") : `<span class="placeholder">None</span>`}
+        </div>
+        <div class="block"><h3>Actions</h3>
+          ${acts.length ? acts.map((a) => `<button type="button" class="rel" data-kind="action" data-id="${esc(a.id)}">${esc(a.label)}</button>`).join("") : `<span class="placeholder">None</span>`}
+        </div>
+      `;
+    }
+
+    function onPick(ev) {
+      if (suppressClick) { suppressClick = false; ev.preventDefault(); return; }
+      if (mode === "galaxy" && ev.currentTarget === viewport) return;
+      const btn = ev.target.closest("[data-kind][data-id]");
+      if (!btn) return;
+      ev.stopPropagation();
+      select(btn.dataset.kind, btn.dataset.id, { camera: mode === "galaxy" || mode === "graph" });
+    }
+    objNav.addEventListener("click", onPick);
+    actNav.addEventListener("click", onPick);
+    filterNav.addEventListener("click", (ev) => {
+      const chip = ev.target.closest("[data-filter-ctx]");
+      if (!chip) return;
+      const ctx = chip.dataset.filterCtx;
+      if (visibleContexts.has(ctx)) visibleContexts.delete(ctx);
+      else visibleContexts.add(ctx);
+      renderNav();
+      skipFit = false;
+      renderGraph();
+      pushControl();
+    });
+    inspector.addEventListener("click", onPick);
+    viewport.addEventListener("click", onPick);
+
+    searchEl.addEventListener("input", () => {
+      query = searchEl.value;
+      renderNav();
+    });
+
+    function hopsPhrase(n) {
+      return n === 1 ? "1-hop neighborhood" : `${n}-hop neighborhood`;
+    }
+    function setHops(n, { refit = true } = {}) {
+      const next = Math.min(HOPS_MAX, Math.max(HOPS_MIN, Math.round(Number(n)) || HOPS_DEFAULT));
+      hops = next;
+      hopsEl.value = String(hops);
+      hopsDec.disabled = hops <= HOPS_MIN;
+      hopsInc.disabled = hops >= HOPS_MAX;
+      updateChrome();
+      if (refit && mode === "map") skipFit = false;
+      renderGraph();
+      if (mode === "galaxy" && galaxyZoomed) focusGalaxySelection();
+      if (mode === "graph" && galaxyZoomed) focusGraph2d();
+      pushControl();
+    }
+    hopsDec.disabled = hops <= HOPS_MIN;
+    hopsInc.disabled = hops >= HOPS_MAX;
+    hopsDec.addEventListener("click", () => setHops(hops - 1));
+    hopsInc.addEventListener("click", () => setHops(hops + 1));
+    hopsEl.addEventListener("change", () => setHops(hopsEl.value));
+    hopsEl.addEventListener("keydown", (ev) => {
+      if (ev.key === "ArrowUp") { ev.preventDefault(); setHops(hops + 1); }
+      if (ev.key === "ArrowDown") { ev.preventDefault(); setHops(hops - 1); }
+    });
+    window.addEventListener("keydown", (ev) => {
+      const t = ev.target;
+      const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+      if (typing) return;
+      if (ev.key === "ArrowUp") { ev.preventDefault(); setHops(hops + 1); }
+      if (ev.key === "ArrowDown") { ev.preventDefault(); setHops(hops - 1); }
+    });
+
+    document.getElementById("fit").addEventListener("click", () => {
+      if (mode === "galaxy") {
+        galaxyZoomed = false;
+        animateCam({
+          target: { x: 0, y: 0, z: 0 },
+          dist: fitDistFor([...simNodes.values()], { x: 0, y: 0, z: 0 }),
+        });
+        return;
+      }
+      if (mode === "graph") {
+        galaxyZoomed = false;
+        const cam = cameraForBounds2d(simBounds2d([...simNodes.values()]));
+        if (cam) animateView2d(cam.x, cam.y, cam.k);
+        return;
+      }
+      skipFit = false;
+      renderGraph();
+    });
+    document.getElementById("zoom-in").addEventListener("click", () => zoomBy(1.28));
+    document.getElementById("zoom-out").addEventListener("click", () => zoomBy(1 / 1.28));
+
+    const actionsBtn = document.getElementById("toggle-actions");
+    function syncActionsToggle() {
+      actionsBtn.dataset.on = showActions ? "1" : "0";
+      actionsBtn.setAttribute("aria-pressed", showActions ? "true" : "false");
+      const url = new URL(location.href);
+      if (showActions) url.searchParams.set("actions", "1");
+      else url.searchParams.delete("actions");
+      history.replaceState(null, "", url);
+    }
+    actionsBtn.addEventListener("click", () => {
+      showActions = !showActions;
+      syncActionsToggle();
+      if (mode === "galaxy") paintGalaxy();
+      else if (mode === "graph") paintGraph2d();
+      pushControl();
+    });
+    syncActionsToggle();
+
+    modeMapBtn.addEventListener("click", () => setMode("map"));
+    modeGraphBtn.addEventListener("click", () => setMode("graph"));
+    modeGalaxyBtn.addEventListener("click", () => setMode("galaxy"));
+
+    spaceEl.addEventListener("pointerdown", (ev) => {
+      idleSpin = false;
+      const rect = spaceEl.getBoundingClientRect();
+      const sx = ev.clientX - rect.left;
+      const sy = ev.clientY - rect.top;
+      const hit = pickStarAt(sx, sy);
+      if (hit) {
+        nodeDrag = { id: hit.id, moved: false, sx, sy };
+        spaceEl.classList.add("grabbing-node");
+        spaceEl.setPointerCapture(ev.pointerId);
+        return;
+      }
+      dragging = true;
+      spaceEl.classList.add("dragging");
+      lastPtr = { x: ev.clientX, y: ev.clientY };
+      spaceEl.setPointerCapture(ev.pointerId);
+    });
+    spaceEl.addEventListener("pointermove", (ev) => {
+      if (nodeDrag) {
+        const node = simNodes.get(nodeDrag.id);
+        if (node) {
+          const rect = spaceEl.getBoundingClientRect();
+          const sx = ev.clientX - rect.left;
+          const sy = ev.clientY - rect.top;
+          const dx = sx - nodeDrag.sx;
+          const dy = sy - nodeDrag.sy;
+          if (Math.hypot(dx, dy) > 3) {
+            nodeDrag.moved = true;
+            node.pinned = true;
+            const p = project3(node, spaceEl.width, spaceEl.height);
+            const scale = p ? p.s : 0.5;
+            const axes = camAxes();
+            node.x += (axes.right.x * dx + axes.up.x * dy) / scale;
+            node.y += (axes.right.y * dx + axes.up.y * dy) / scale;
+            node.z += (axes.right.z * dx + axes.up.z * dy) / scale;
+            node.vx = 0; node.vy = 0; node.vz = 0;
+            nodeDrag.sx = sx;
+            nodeDrag.sy = sy;
+          }
+        }
+        return;
+      }
+      if (!dragging || !lastPtr) return;
+      cam3.yaw += (ev.clientX - lastPtr.x) * 0.005;
+      cam3.pitch = Math.max(-1.2, Math.min(1.2, cam3.pitch + (ev.clientY - lastPtr.y) * 0.004));
+      lastPtr = { x: ev.clientX, y: ev.clientY };
+    });
+    spaceEl.addEventListener("pointerup", () => {
+      if (nodeDrag) {
+        if (!nodeDrag.moved) select("object", nodeDrag.id, { camera: true });
+        nodeDrag = null;
+        spaceEl.classList.remove("grabbing-node");
+      }
+      dragging = false;
+      lastPtr = null;
+      spaceEl.classList.remove("dragging");
+      idleSpin = true;
+    });
+    spaceEl.addEventListener("dblclick", (ev) => {
+      const rect = spaceEl.getBoundingClientRect();
+      const hit = pickStarAt(ev.clientX - rect.left, ev.clientY - rect.top);
+      if (hit) hit.pinned = false;
+    });
+    spaceEl.addEventListener("wheel", (ev) => {
+      ev.preventDefault();
+      idleSpin = false;
+      const factor = ev.deltaY < 0 ? 1 / 1.1 : 1.1;
+      cam3.dist = Math.min(1800, Math.max(160, cam3.dist * factor));
+    }, { passive: false });
+
+    canvas.addEventListener("pointerdown", (ev) => {
+      const star = ev.target.closest(".star-hit");
+      if (mode === "graph" && star) {
+        const id = star.dataset.id;
+        const node = simNodes.get(id);
+        if (!node) return;
+        const w = worldFromEvent(ev);
+        nodeDrag = { id, moved: false, ox: w.x - node.x, oy: w.y - node.y };
+        canvas.classList.add("grabbing-node");
+        canvas.setPointerCapture(ev.pointerId);
+        return;
+      }
+      if (ev.target.closest(".node-hit") || ev.target.closest(".act-label") || ev.target.closest(".edge-wrap") || ev.target.closest("#edge-tip")) return;
+      dragging = true;
+      canvas.classList.add("dragging");
+      lastPtr = { x: ev.clientX, y: ev.clientY };
+      canvas.setPointerCapture(ev.pointerId);
+    });
+    canvas.addEventListener("pointermove", (ev) => {
+      if (nodeDrag) {
+        const node = simNodes.get(nodeDrag.id);
+        if (node) {
+          const w = worldFromEvent(ev);
+          const nx = w.x - nodeDrag.ox;
+          const ny = w.y - nodeDrag.oy;
+          if (Math.hypot(nx - node.x, ny - node.y) > 2) {
+            nodeDrag.moved = true;
+            node.pinned = true;
+          }
+          node.x = nx;
+          node.y = ny;
+          node.vx = 0;
+          node.vy = 0;
+          paintGraph2d();
+        }
+        return;
+      }
+      if (!dragging || !lastPtr) return;
+      view.x += ev.clientX - lastPtr.x;
+      view.y += ev.clientY - lastPtr.y;
+      lastPtr = { x: ev.clientX, y: ev.clientY };
+      applyView();
+    });
+    canvas.addEventListener("pointerup", (ev) => {
+      if (nodeDrag) {
+        if (!nodeDrag.moved) select("object", nodeDrag.id, { camera: true });
+        else suppressClick = true;
+        nodeDrag = null;
+        canvas.classList.remove("grabbing-node");
+      }
+      dragging = false;
+      lastPtr = null;
+      canvas.classList.remove("dragging");
+    });
+    canvas.addEventListener("dblclick", (ev) => {
+      const star = ev.target.closest(".star-hit");
+      if (!star || mode !== "graph") return;
+      const node = simNodes.get(star.dataset.id);
+      if (node) node.pinned = false;
+    });
+    canvas.addEventListener("wheel", (ev) => {
+      ev.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const mx = ev.clientX - rect.left;
+      const my = ev.clientY - rect.top;
+      const factor = ev.deltaY < 0 ? 1.08 : 1 / 1.08;
+      const next = Math.min(2.8, Math.max(0.2, view.k * factor));
+      const gx = (mx - view.x) / view.k;
+      const gy = (my - view.y) / view.k;
+      view.k = next;
+      view.x = mx - gx * view.k;
+      view.y = my - gy * view.k;
+      applyView();
+    }, { passive: false });
+
+    window.addEventListener("hashchange", () => {
+      const parsed = parseHash();
+      if (parsed) select(parsed.kind, parsed.id, { fromHash: true });
+    });
+    window.addEventListener("resize", () => {
+      if (mode === "galaxy") {
+        paintGalaxy();
+        return;
+      }
+      if (mode === "graph") {
+        paintStarfield2d();
+        fitGraph2d();
+        return;
+      }
+      skipFit = false;
+      renderGraph();
+    });
+
+    async function loadModel() {
+      const res = await fetch("/ontology.json?t=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(text || ("HTTP " + res.status));
+      }
+      model = await res.json();
+      byId = new Map((model.objects || []).map((o) => [o.id, o]));
+      syncContextsFromModel();
+      const fromHash = parseHash();
+      if (fromHash) selection = fromHash;
+      else if (!byId.has(selection.id) && model.objects[0]) {
+        selection = { kind: "object", id: model.objects[0].id };
+      }
+      writeHash();
+      updateChrome();
+      renderNav();
+      if (mode === "galaxy" || mode === "graph") {
+        startGalaxy();
+        if (!skipFit) {
+          if (mode === "galaxy") fitGalaxy();
+          else fitGraph2d();
+        }
+      } else {
+        renderGraph();
+      }
+      renderInspector();
+    }
+
+    async function refresh(okHint) {
+      try {
+        await loadModel();
+        setStatus((okHint || "updated") + " " + new Date().toLocaleTimeString() + " · live", true);
+        errEl.hidden = true;
+        errEl.textContent = "";
+      } catch (e) {
+        setStatus("load error", false);
+        errEl.hidden = false;
+        errEl.textContent = String(e.message || e);
+      }
+    }
+
+    const es = new EventSource("/events");
+    es.onmessage = (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (data.control) applyControl(data.control);
+        if (data.hello) return;
+        if (data.ok === false) {
+          setStatus("yaml error", false);
+          errEl.hidden = false;
+          errEl.textContent = data.error || "unknown error";
+          return;
+        }
+        if (data.control && data.generation == null) return;
+      } catch (_) { /* reload anyway */ }
+      refresh();
+    };
+    es.onerror = () => setStatus("reconnecting…", false);
+
+    hopsDec.disabled = hops <= HOPS_MIN;
+    hopsInc.disabled = hops >= HOPS_MAX;
+    updateChrome();
+    refresh("loaded");
+  </script>
+</body>
+</html>
