@@ -18,10 +18,27 @@ uvx --from git+https://github.com/ken3yang/olakit olakit --help
 # local checkout
 uvx --from /path/to/olakit olakit --help
 
-# or install
+# or install (once a release is on PyPI)
 pip install olakit
-# later: pip install olakit  (once on PyPI)
+uvx olakit --help
 ```
+
+## Release
+
+Publishing is the GitHub Action `.github/workflows/publish.yml`. It builds
+with `uv` and uploads using the `PYPI_API_TOKEN` repo secret.
+
+1. Bump `version` in `pyproject.toml` (and `src/olakit/__init__.py`).
+2. Commit, then tag and push:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+A matching `v*` tag starts the publish job. You can also run **Publish**
+from the Actions tab (`workflow_dispatch`). Already-uploaded versions are
+skipped.
 
 Paths default to the **current working directory** (or `$OLAKIT_INPUT`),
 not the package install path. That is what makes `uvx` safe: it never
