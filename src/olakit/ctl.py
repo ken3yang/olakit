@@ -8,7 +8,12 @@ Talks to the viewer HTTP control API. The viewer must already be running
   olakit hops 2
   olakit actions off
   olakit filter --context People,Work
+  olakit filter --facelet department=sales,module=crm
   olakit filter --all
+  olakit group department
+  olakit facelet-color department=sales '#7aa2f7'
+  olakit facelet-bg department=sales
+  olakit facelets
   olakit select Task
   olakit select --action create_task
 
@@ -80,18 +85,97 @@ def cmd_actions(args: argparse.Namespace) -> None:
     _print(_request(args.url.rstrip("/") + "/control", "POST", {"show_actions": on}))
 
 
+def _parse_pair(raw: str) -> tuple[str, str]:
+    if "=" not in raw:
+        raise SystemExit(json.dumps({"error": f"expected key=value, got {raw!r}"}))
+    key, value = raw.split("=", 1)
+    key = key.strip()
+    value = value.strip()
+    if not key or not value:
+        raise SystemExit(json.dumps({"error": f"expected key=value, got {raw!r}"}))
+    return key, value
+
+
+def _parse_facelet_pairs(raw: str) -> dict:
+    pairs: dict = {}
+    for part in raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        key, value = _parse_pair(part)
+        pairs.setdefault(key, []).append(value)
+    return pairs
+
+
 def cmd_filter(args: argparse.Namespace) -> None:
+    patch: dict = {}
     if args.all:
-        patch: dict = {"contexts": "all"}
+        patch["contexts"] = "all"
     elif args.none:
-        patch = {"contexts": "none"}
+        patch["contexts"] = "none"
     elif args.context:
-        patch = {"contexts": [p.strip() for p in args.context.split(",") if p.strip()]}
-    else:
+        patch["contexts"] = [p.strip() for p in args.context.split(",") if p.strip()]
+
+    if args.facelet_all:
+        patch["facelet_filters"] = "all"
+    elif args.facelet_none:
+        patch["facelet_filters"] = "none"
+    elif args.facelet:
+        patch["facelet_filters"] = _parse_facelet_pairs(args.facelet)
+
+    if not patch:
         raise SystemExit(
-            json.dumps({"error": "filter requires --context C,C | --all | --none"})
+            json.dumps(
+                {
+                    "error": (
+                        "filter requires --context C,C | --facelet K=V | "
+                        "--all | --none"
+                    )
+                }
+            )
         )
     _print(_request(args.url.rstrip("/") + "/control", "POST", patch))
+
+
+def cmd_group(args: argparse.Namespace) -> None:
+    _print(_request(args.url.rstrip("/") + "/control", "POST", {"group_by": args.key}))
+
+
+def cmd_facelet_color(args: argparse.Namespace) -> None:
+    key, value = _parse_pair(args.pair)
+    _print(
+        _request(
+            args.url.rstrip("/") + "/control",
+            "POST",
+            {"facelet_colors": {key: {value: args.color}}},
+        )
+    )
+
+
+def cmd_facelet_bg(args: argparse.Namespace) -> None:
+    if args.none:
+        patch: dict = {"facelet_focus": "none"}
+    else:
+        if not args.pair:
+            raise SystemExit(
+                json.dumps({"error": "facelet-bg requires key=value or --none"})
+            )
+        key, value = _parse_pair(args.pair)
+        patch = {"facelet_focus": {"key": key, "value": value}}
+    _print(_request(args.url.rstrip("/") + "/control", "POST", patch))
+
+
+def cmd_facelets(args: argparse.Namespace) -> None:
+    snap = _request(args.url.rstrip("/") + "/control")
+    _print(
+        {
+            "group_by": snap.get("group_by", "context"),
+            "facelets": snap.get("facelets", {}),
+            "filters": snap.get("facelet_filters", {}),
+            "colors": snap.get("facelet_colors", {}),
+            "focus": snap.get("facelet_focus", {}),
+        }
+    )
 
 
 def cmd_select(args: argparse.Namespace) -> None:
@@ -143,6 +227,31 @@ def main(argv: list[str] | None = None) -> int:
     p_f.add_argument("--all", action="store_true", help="Show every context")
     p_f.add_argument("--none", action="store_true", help="Hide every context")
 
+    p_f.add_argument(
+        "--facelet",
+        metavar="K=V,K=V",
+        help="Filter facelet values, e.g. department=sales,module=crm",
+    )
+    p_f.add_argument("--facelet-all", action="store_true", help="Show every facelet value")
+    p_f.add_argument("--facelet-none", action="store_true", help="Hide every facelet value")
+
+    p_group = sub.add_parser(
+        "group", help="Group objects by context or a facelet key in the nav and 2D/3D"
+    )
+    p_group.add_argument("key", help="'context' or a facelet key, e.g. department")
+
+    p_fc = sub.add_parser("facelet-color", help="Set a facelet value's 2D/3D background color")
+    p_fc.add_argument("pair", help="key=value, e.g. department=sales")
+    p_fc.add_argument("color", help="Hex color, e.g. #7aa2f7")
+
+    p_fb = sub.add_parser(
+        "facelet-bg", help="Tint the 2D/3D background with a facelet value's color"
+    )
+    p_fb.add_argument("pair", nargs="?", help="key=value, e.g. department=sales")
+    p_fb.add_argument("--none", action="store_true", help="Clear the background facelet")
+
+    sub.add_parser("facelets", help="List facelets, filters, colors, and focus")
+
     p_sel = sub.add_parser("select", help="Focus an object, action, or context")
     p_sel.add_argument("id", nargs="?", help="Object id")
     p_sel.add_argument("--action", help="Action id")
@@ -159,6 +268,14 @@ def main(argv: list[str] | None = None) -> int:
         cmd_actions(args)
     elif args.cmd == "filter":
         cmd_filter(args)
+    elif args.cmd == "group":
+        cmd_group(args)
+    elif args.cmd == "facelet-color":
+        cmd_facelet_color(args)
+    elif args.cmd == "facelet-bg":
+        cmd_facelet_bg(args)
+    elif args.cmd == "facelets":
+        cmd_facelets(args)
     elif args.cmd == "select":
         cmd_select(args)
     return 0

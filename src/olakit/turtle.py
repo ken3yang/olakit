@@ -119,6 +119,10 @@ def render_turtle(data: dict, *, base: str | None = None) -> str:
             '  rdfs:label "context" ;',
             '  rdfs:comment "Bounded context cluster from ontology.yaml context." .',
             "",
+            "ola:facelet a owl:AnnotationProperty ;",
+            '  rdfs:label "facelet" ;',
+            '  rdfs:comment "Facet key=value from ontology.yaml facelets." .',
+            "",
             "ola:cardinality a owl:AnnotationProperty ;",
             '  rdfs:label "cardinality" ;',
             '  rdfs:comment "Link cardinality: one_to_one | one_to_many | many_to_one | many_to_many." .',
@@ -181,6 +185,10 @@ def render_turtle(data: dict, *, base: str | None = None) -> str:
             lines.append(f"  ola:tag {_ttl_string(tag)} ;")
         if obj.get("context"):
             lines.append(f"  ola:context {_ttl_string(obj['context'])} ;")
+        facelets = obj.get("facelets")
+        if isinstance(facelets, dict):
+            for fk, fv in facelets.items():
+                lines.append(f"  ola:facelet {_ttl_string(f'{fk}={fv}')} ;")
         lines[-1] = lines[-1].rstrip(" ;") + " ."
         lines.append("")
 

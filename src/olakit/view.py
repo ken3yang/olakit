@@ -13,8 +13,10 @@ ontology.yaml remains the single model source.
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -29,6 +31,7 @@ from olakit.model import (
     context_names,
     default_input,
     default_mermaid_output,
+    facelet_map,
     load_ontology,
     shown_path,
 )
@@ -42,12 +45,17 @@ _last_error: str | None = None
 _payload: dict | None = None
 _sse_queues: list = []
 _available_contexts: list[str] = []
+_available_facelets: dict[str, list[str]] = {}
 _control: dict = {
     "mode": "map",
     "hops": 2,
     "show_actions": False,
     "contexts": [],
     "select": {"kind": "object", "id": ""},
+    "group_by": "context",
+    "facelet_filters": {},
+    "facelet_colors": {},
+    "facelet_focus": {"key": "", "value": ""},
 }
 
 
@@ -55,15 +63,26 @@ def load_viewer_html() -> bytes:
     return files("olakit.data").joinpath("view.html").read_bytes()
 
 
+def _snapshot_locked() -> dict:
+    return {
+        "mode": _control["mode"],
+        "hops": _control["hops"],
+        "show_actions": _control["show_actions"],
+        "contexts": list(_control["contexts"]),
+        "select": dict(_control["select"]),
+        "group_by": _control["group_by"],
+        "facelets": {k: list(v) for k, v in _available_facelets.items()},
+        "facelet_filters": {
+            k: list(v) for k, v in _control["facelet_filters"].items()
+        },
+        "facelet_colors": {k: dict(v) for k, v in _control["facelet_colors"].items()},
+        "facelet_focus": dict(_control["facelet_focus"]),
+    }
+
+
 def control_snapshot() -> dict:
     with _lock:
-        return {
-            "mode": _control["mode"],
-            "hops": _control["hops"],
-            "show_actions": _control["show_actions"],
-            "contexts": list(_control["contexts"]),
-            "select": dict(_control["select"]),
-        }
+        return _snapshot_locked()
 
 
 def apply_control_patch(patch: dict) -> dict:
@@ -111,15 +130,104 @@ def apply_control_patch(patch: dict) -> dict:
                 _control["select"] = {"kind": kind, "id": str(sel["id"])}
             else:
                 raise ValueError("select must be an object id or {kind, id}")
-        snap = {
-            "mode": _control["mode"],
-            "hops": _control["hops"],
-            "show_actions": _control["show_actions"],
-            "contexts": list(_control["contexts"]),
-            "select": dict(_control["select"]),
-        }
+        if "group_by" in patch:
+            _apply_group_by(patch["group_by"])
+        if "facelet_filters" in patch:
+            _apply_facelet_filters(patch["facelet_filters"])
+        if "facelet_colors" in patch:
+            _apply_facelet_colors(patch["facelet_colors"])
+        if "facelet_focus" in patch:
+            _apply_facelet_focus(patch["facelet_focus"])
+        snap = _snapshot_locked()
     _notify_clients({"ok": True, "control": snap})
     return snap
+
+
+def _normalize_value_list(raw, available: list[str], what: str) -> list[str]:
+    """Resolve 'all' | 'none' | list | comma-string into a list of enabled values."""
+    if raw == "all" or raw is None:
+        return list(available)
+    if raw == "none" or raw == []:
+        return []
+    if isinstance(raw, str):
+        parts = [p.strip() for p in raw.split(",") if p.strip()]
+        return [p for p in parts if p in available]
+    if isinstance(raw, list):
+        return [str(x) for x in raw if str(x) in available]
+    raise ValueError(f"{what} must be a list, 'all', or 'none'")
+
+
+def _apply_group_by(raw) -> None:
+    key = str(raw).strip()
+    if key == "context":
+        _control["group_by"] = "context"
+        return
+    if key in _available_facelets:
+        _control["group_by"] = key
+        return
+    avail = ", ".join(_available_facelets) or "(none)"
+    raise ValueError(f"group_by must be 'context' or a facelet key: {avail}")
+
+
+def _apply_facelet_filters(raw) -> None:
+    if raw == "all":
+        for key, values in _available_facelets.items():
+            _control["facelet_filters"][key] = list(values)
+        return
+    if raw == "none":
+        for key in _available_facelets:
+            _control["facelet_filters"][key] = []
+        return
+    if not isinstance(raw, dict):
+        raise ValueError(
+            "facelet_filters must be an object {key: values}, 'all', or 'none'"
+        )
+    for key, spec in raw.items():
+        key = str(key)
+        if key not in _available_facelets:
+            continue
+        _control["facelet_filters"][key] = _normalize_value_list(
+            spec, _available_facelets[key], "facelet_filters"
+        )
+
+
+_HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _apply_facelet_colors(raw) -> None:
+    if not isinstance(raw, dict):
+        raise ValueError("facelet_colors must be an object {key: {value: '#rrggbb'}}")
+    for key, sub in raw.items():
+        key = str(key)
+        if key not in _available_facelets:
+            continue
+        if sub is None or sub == "none":
+            _control["facelet_colors"].pop(key, None)
+            continue
+        if not isinstance(sub, dict):
+            raise ValueError("facelet_colors[key] must be an object {value: '#rrggbb'}")
+        colors = _control["facelet_colors"].setdefault(key, {})
+        for value, color in sub.items():
+            value = str(value)
+            color = str(color).strip()
+            if not _HEX_RE.match(color):
+                raise ValueError(f"facelet color must be #rrggbb, got {color!r}")
+            if value in _available_facelets[key]:
+                colors[value] = color
+
+
+def _apply_facelet_focus(raw) -> None:
+    if raw is None or raw == "" or raw == "none":
+        _control["facelet_focus"] = {"key": "", "value": ""}
+        return
+    if not isinstance(raw, dict):
+        raise ValueError("facelet_focus must be {key, value}, 'none', or null")
+    key = str(raw.get("key") or "")
+    value = str(raw.get("value") or "")
+    if key in _available_facelets and value in _available_facelets[key]:
+        _control["facelet_focus"] = {"key": key, "value": value}
+    elif key or value:
+        raise ValueError("facelet_focus key/value not found")
 
 
 def _notify_clients(payload: dict) -> None:
@@ -149,12 +257,14 @@ def _public_model(data: dict) -> dict:
 
 
 def _sync_control_from_model(model: dict) -> None:
-    global _available_contexts
+    global _available_contexts, _available_facelets
     names = context_names(model)
+    facelets = facelet_map(model)
     ids = [o["id"] for o in model.get("objects") or [] if "id" in o]
     with _lock:
         prev = set(_available_contexts)
         _available_contexts = names
+        _available_facelets = facelets
         if not _control["contexts"]:
             _control["contexts"] = list(names)
         else:
@@ -163,6 +273,36 @@ def _sync_control_from_model(model: dict) -> None:
                 if name not in prev and name not in keep:
                     keep.append(name)
             _control["contexts"] = keep
+
+        # Facelet filters: keep enabled values, enable newly discovered ones.
+        prev_filters = {k: set(v) for k, v in _control["facelet_filters"].items()}
+        _control["facelet_filters"] = {}
+        for key, values in facelets.items():
+            was = prev_filters.get(key)
+            if was is None:
+                _control["facelet_filters"][key] = list(values)
+            else:
+                keep = [v for v in values if v in was]
+                for v in values:
+                    if v not in keep:
+                        keep.append(v)
+                _control["facelet_filters"][key] = keep
+
+        # Drop colors whose key/value no longer exist.
+        _control["facelet_colors"] = {
+            key: {v: c for v, c in sub.items() if v in facelets.get(key, [])}
+            for key, sub in _control["facelet_colors"].items()
+            if key in facelets
+        }
+
+        # Keep group_by and focus pointing at something real.
+        if _control["group_by"] != "context" and _control["group_by"] not in facelets:
+            _control["group_by"] = "context"
+        fk = _control["facelet_focus"]["key"]
+        fv = _control["facelet_focus"]["value"]
+        if fk and (fk not in facelets or fv not in facelets.get(fk, [])):
+            _control["facelet_focus"] = {"key": "", "value": ""}
+
         sel = _control["select"]
         if sel.get("kind") == "object" and sel.get("id") not in ids:
             _control["select"] = {
@@ -437,13 +577,28 @@ def main(argv: list[str] | None = None) -> int:
         t.start()
 
     handler = make_handler(input_path, output_path, html)
-    try:
-        httpd = ThreadingHTTPServer((args.host, args.port), handler)
-    except OSError as e:
-        print(f"error: cannot bind {args.host}:{args.port}: {e}", file=sys.stderr)
+    port = args.port
+    httpd = None
+    for _ in range(100):
+        try:
+            httpd = ThreadingHTTPServer((args.host, port), handler)
+            break
+        except OSError as e:
+            if e.errno != errno.EADDRINUSE:
+                print(f"error: cannot bind {args.host}:{port}: {e}", file=sys.stderr)
+                return 1
+            port += 1
+    if httpd is None:
+        print(
+            f"error: no free port found starting at {args.port}",
+            file=sys.stderr,
+        )
         return 1
 
-    url = f"http://{args.host}:{args.port}/"
+    if port != args.port:
+        print(f"port {args.port} in use — using {port} instead", flush=True)
+
+    url = f"http://{args.host}:{port}/"
     print(f"Olakit explorer: {url}", flush=True)
     src = shown_path(input_path)
     if args.no_watch:

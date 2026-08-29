@@ -74,3 +74,61 @@ def context_names(data: dict) -> list[str]:
         if key and key not in seen:
             seen.append(key)
     return seen
+
+
+def _infer_facelet_keys(data: dict) -> list[str]:
+    """Distinct facelet keys across objects, in first-seen order."""
+    seen: list[str] = []
+    for obj in data.get("objects") or []:
+        facelets = obj.get("facelets")
+        if not isinstance(facelets, dict):
+            continue
+        for key in facelets:
+            key = str(key)
+            if key and key not in seen:
+                seen.append(key)
+    return seen
+
+
+def facelet_keys(data: dict) -> list[str]:
+    """Stable facelet (facet dimension) keys: meta.facelet_order first, then inferred."""
+    meta = data.get("meta") or {}
+    explicit = meta.get("facelet_order")
+    if isinstance(explicit, list) and explicit:
+        keys = [str(x) for x in explicit if str(x).strip()]
+        for key in _infer_facelet_keys(data):
+            if key not in keys:
+                keys.append(key)
+        return keys
+    return _infer_facelet_keys(data)
+
+
+def facelet_values(data: dict, key: str) -> list[str]:
+    """Distinct values for one facelet key, in first-seen order."""
+    seen: list[str] = []
+    for obj in data.get("objects") or []:
+        facelets = obj.get("facelets")
+        if not isinstance(facelets, dict):
+            continue
+        for k, v in facelets.items():
+            if str(k) == key:
+                value = str(v)
+                if value and value not in seen:
+                    seen.append(value)
+    return seen
+
+
+def facelet_map(data: dict) -> dict[str, list[str]]:
+    """{facelet key: [values]} for every discovered key."""
+    return {key: facelet_values(data, key) for key in facelet_keys(data)}
+
+
+def object_facelet(obj: dict, key: str) -> str | None:
+    """The value an object carries for a facelet key, or None."""
+    facelets = obj.get("facelets")
+    if not isinstance(facelets, dict):
+        return None
+    for k, v in facelets.items():
+        if str(k) == key:
+            return str(v)
+    return None

@@ -144,6 +144,7 @@
       border-color: color-mix(in srgb, #e0af68 45%, var(--line));
       color: #e0af68;
     }
+    #toggle-nav[data-on="0"], #toggle-insp[data-on="0"] { opacity: 0.5; }
     #error {
       margin: 0;
       padding: 0.55rem 1rem;
@@ -157,9 +158,13 @@
     .app {
       flex: 1;
       display: grid;
-      grid-template-columns: 248px minmax(0, 1fr) 340px;
+      grid-template-columns: var(--nav-w, 248px) minmax(0, 1fr) var(--insp-w, 340px);
       min-height: 0;
     }
+    body[data-nav="0"] { --nav-w: 0px; }
+    body[data-nav="0"] nav { display: none; }
+    body[data-insp="0"] { --insp-w: 0px; }
+    body[data-insp="0"] aside { display: none; }
     nav, aside {
       background: var(--bg-elev);
       overflow: auto;
@@ -244,6 +249,58 @@
     }
     .filter-chip[data-on="1"] { color: var(--fg); border-color: color-mix(in srgb, var(--ctx, var(--accent)) 50%, var(--line)); }
     .filter-chip .dot { width: 6px; height: 6px; }
+    .group-row { padding: 0.15rem 0.7rem 0.45rem; }
+    .group-row select {
+      width: 100%;
+      font: inherit;
+      font-size: 0.75rem;
+      padding: 0.3rem 0.4rem;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--fg);
+    }
+    .group-row select:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+    .facelet-group { padding: 0.05rem 0.7rem 0.4rem; }
+    .facelet-key {
+      margin: 0.45rem 0 0.3rem;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--faint);
+    }
+    .facelet-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font: inherit;
+      font-size: 0.7rem;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.12rem 0.4rem 0.12rem 0.5rem;
+      cursor: pointer;
+      user-select: none;
+      margin: 0 0.2rem 0.2rem 0;
+    }
+    .facelet-chip[data-on="1"] { color: var(--fg); border-color: color-mix(in srgb, var(--fl, var(--accent)) 55%, var(--line)); }
+    .facelet-chip[data-focus="1"] { border-color: var(--fg); }
+    .facelet-chip .dot { width: 7px; height: 7px; }
+    .facelet-chip input[type="color"] {
+      width: 0.85rem;
+      height: 0.85rem;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      cursor: pointer;
+    }
+    .facelet-chip input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    .facelet-chip input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
+    .facelet-chip input[type="color"]::-moz-color-swatch { border: none; border-radius: 50%; }
+    .ctx-head[data-focus="1"] { color: var(--fg); }
     .nav-item[data-hidden="1"], .ctx-head[data-hidden="1"] { opacity: 0.35; }
     .stage {
       position: relative;
@@ -414,6 +471,8 @@
       color: var(--muted);
     }
     .badge.ctx { color: var(--fg); border-color: color-mix(in srgb, var(--ctx) 55%, var(--line)); }
+    .badge.facelet { border-color: color-mix(in srgb, var(--fl) 55%, var(--line)); }
+    .badge.facelet::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--fl); margin-right: 0.3rem; }
     .prose { font-size: 0.82rem; line-height: 1.45; color: var(--fg); margin: 0 0 0.9rem; }
     .block { margin: 0 0 0.95rem; }
     .block h3 {
@@ -450,7 +509,7 @@
     .rel .verb { color: var(--muted); }
     .placeholder { color: var(--faint); font-size: 0.82rem; }
     @media (max-width: 960px) {
-      .app { grid-template-columns: 200px minmax(0, 1fr); }
+      .app { grid-template-columns: var(--nav-w, 200px) minmax(0, 1fr); }
       aside { display: none; }
     }
   </style>
@@ -459,6 +518,8 @@
   <header>
     <h1>Olakit</h1>
     <span id="status">loading…</span>
+    <button type="button" id="toggle-nav" data-on="1" title="Toggle left sidebar (objects &amp; filters)">Nav</button>
+    <button type="button" id="toggle-insp" data-on="1" title="Toggle right sidebar (inspector)">Inspector</button>
     <div class="modes" role="tablist" aria-label="Graph view">
       <button type="button" id="mode-map" data-on="1">Map</button>
       <button type="button" id="mode-graph">2D Graph</button>
@@ -485,7 +546,14 @@
       <div class="search-wrap">
         <input id="search" type="search" placeholder="Filter objects &amp; actions" autocomplete="off" />
       </div>
+      <div class="nav-section" id="group-nav">
+        <h2>Group by</h2>
+        <div class="group-row">
+          <select id="group-select" aria-label="Group objects by"></select>
+        </div>
+      </div>
       <div class="nav-section" id="filter-nav"></div>
+      <div class="nav-section" id="facelet-nav"></div>
       <div class="nav-section" id="obj-nav"></div>
       <div class="nav-section" id="act-nav"></div>
     </nav>
@@ -553,6 +621,8 @@
     const errEl = document.getElementById("error");
     const objNav = document.getElementById("obj-nav");
     const filterNav = document.getElementById("filter-nav");
+    const faceletNav = document.getElementById("facelet-nav");
+    const groupSelect = document.getElementById("group-select");
     const actNav = document.getElementById("act-nav");
     const inspector = document.getElementById("inspector");
     const canvas = document.getElementById("canvas");
@@ -570,6 +640,8 @@
     const modeMapBtn = document.getElementById("mode-map");
     const modeGraphBtn = document.getElementById("mode-graph");
     const modeGalaxyBtn = document.getElementById("mode-galaxy");
+    const navBtn = document.getElementById("toggle-nav");
+    const inspBtn = document.getElementById("toggle-insp");
 
     let model = { objects: [], links: [], actions: [], meta: {} };
     let byId = new Map();
@@ -587,7 +659,17 @@
     })();
     hopsEl.value = String(hops);
     let showActions = new URLSearchParams(location.search).get("actions") === "1";
+    let navOpen = new URLSearchParams(location.search).get("nav") !== "0";
+    let inspOpen = new URLSearchParams(location.search).get("insp") !== "0";
     let visibleContexts = new Set(CONTEXT_ORDER);
+    let groupBy = "context";
+    let faceletKeys = [];
+    let faceletValues = new Map();
+    let faceletFilters = new Map();
+    let faceletColors = new Map();
+    let faceletFocus = { key: "", value: "" };
+    let faceletsInitialized = false;
+    const FACE_OTHER = "#8b95a5";
     let suppressPush = false;
     let query = "";
     const view = { x: 0, y: 0, k: 1 };
@@ -673,18 +755,161 @@
     function ctxVisible(ctx) {
       return visibleContexts.has(ctx);
     }
+
+    function deriveFacelets(data) {
+      const meta = data.meta || {};
+      const keys = [];
+      const values = new Map();
+      const explicit = meta.facelet_order;
+      if (Array.isArray(explicit)) {
+        for (const k of explicit) {
+          const s = String(k);
+          if (s && !keys.includes(s)) keys.push(s);
+        }
+      }
+      const add = (k, v) => {
+        const s = String(k);
+        const sv = String(v);
+        if (!s || !sv) return;
+        if (!keys.includes(s)) keys.push(s);
+        if (!values.has(s)) values.set(s, []);
+        if (!values.get(s).includes(sv)) values.get(s).push(sv);
+      };
+      for (const o of data.objects || []) {
+        const f = o && o.facelets;
+        if (f && typeof f === "object" && !Array.isArray(f)) {
+          for (const [k, v] of Object.entries(f)) add(k, v);
+        }
+      }
+      return { keys, values };
+    }
+
+    function objectFacelet(obj, key) {
+      const f = obj && obj.facelets;
+      if (!f || typeof f !== "object" || Array.isArray(f)) return null;
+      const v = f[key];
+      return v == null ? null : String(v);
+    }
+
+    function faceletColor(key, value) {
+      const m = faceletColors.get(key);
+      if (m && m.get(value)) return m.get(value);
+      return PALETTE[hashStr(key + "\u0000" + value) % PALETTE.length];
+    }
+
+    function faceletEnabled(key, value) {
+      const s = faceletFilters.get(key);
+      return !s || s.has(value);
+    }
+
+    function faceletVisible(obj) {
+      const f = obj && obj.facelets;
+      if (!f || typeof f !== "object" || Array.isArray(f)) return true;
+      for (const [k, v] of Object.entries(f)) {
+        const s = faceletFilters.get(k);
+        if (s && !s.has(String(v))) return false;
+      }
+      return true;
+    }
+
+    function groupKeyOf(obj) {
+      if (!obj) return "Other";
+      if (groupBy !== "context" && faceletValues.has(groupBy)) {
+        return objectFacelet(obj, groupBy) || "Other";
+      }
+      return ctxOf(obj);
+    }
+
+    function nodeGroup(n) {
+      return groupKeyOf(byId.get(n.id));
+    }
+
+    function groupColorOf(g) {
+      if (g === "Other") return FACE_OTHER;
+      if (groupBy !== "context" && faceletValues.has(groupBy)) return faceletColor(groupBy, g);
+      return hexForContext(g);
+    }
+
+    function nodeColorFor(id) {
+      const obj = byId.get(id);
+      if (!obj) return FACE_OTHER;
+      if (groupBy !== "context" && faceletValues.has(groupBy)) {
+        const v = objectFacelet(obj, groupBy);
+        return v ? faceletColor(groupBy, v) : FACE_OTHER;
+      }
+      return ctxColor(ctxOf(obj));
+    }
+
+    function groupHome(g) {
+      if (groupBy !== "context" && faceletValues.has(groupBy)) {
+        if (g === "Other") return { x: 0, y: 0, z: 0 };
+        const i = hashStr(groupBy + "\u0000" + g);
+        const a = ((i % 360) * Math.PI) / 180;
+        const r = 220;
+        return { x: Math.cos(a) * r, y: Math.sin(a) * r, z: ((i >> 8) % 200) - 100 };
+      }
+      return ctxHome(g);
+    }
+
+    function syncFaceletsFromModel() {
+      const { keys, values } = deriveFacelets(model);
+      faceletKeys = keys;
+      faceletValues = values;
+      if (!faceletsInitialized) {
+        faceletFilters = new Map();
+        for (const k of keys) faceletFilters.set(k, new Set(values.get(k)));
+        faceletsInitialized = true;
+      } else {
+        const nextFilters = new Map();
+        for (const k of keys) {
+          const vals = values.get(k);
+          const was = faceletFilters.get(k);
+          if (!was) { nextFilters.set(k, new Set(vals)); continue; }
+          const keep = new Set([...was].filter((v) => vals.includes(v)));
+          for (const v of vals) if (!keep.has(v)) keep.add(v);
+          nextFilters.set(k, keep);
+        }
+        faceletFilters = nextFilters;
+        for (const [k, m] of faceletColors) {
+          if (!values.has(k)) { faceletColors.delete(k); continue; }
+          for (const v of [...m.keys()]) if (!values.get(k).includes(v)) m.delete(v);
+        }
+      }
+      if (groupBy !== "context" && !faceletValues.has(groupBy)) groupBy = "context";
+      if (
+        faceletFocus.key
+        && (!faceletValues.has(faceletFocus.key)
+          || !faceletValues.get(faceletFocus.key).includes(faceletFocus.value))
+      ) {
+        faceletFocus = { key: "", value: "" };
+      }
+    }
+
     function objectVisible(id) {
       if (selection.kind === "object" && selection.id === id) return true;
       const o = byId.get(id);
-      return !!(o && ctxVisible(ctxOf(o)));
+      if (!o || !ctxVisible(ctxOf(o))) return false;
+      return faceletVisible(o);
     }
     function currentControl() {
+      const ff = {};
+      for (const [k, s] of faceletFilters) ff[k] = [...s];
+      const fc = {};
+      for (const [k, m] of faceletColors) {
+        const sub = {};
+        for (const [v, hex] of m) sub[v] = hex;
+        fc[k] = sub;
+      }
       return {
         mode,
         hops,
         show_actions: showActions,
         contexts: CONTEXT_ORDER.filter((c) => visibleContexts.has(c)),
         select: { kind: selection.kind, id: selection.id },
+        group_by: groupBy,
+        facelet_filters: ff,
+        facelet_colors: fc,
+        facelet_focus: { key: faceletFocus.key, value: faceletFocus.value },
       };
     }
     function pushControl() {
@@ -707,6 +932,32 @@
             btn.dataset.on = showActions ? "1" : "0";
             btn.setAttribute("aria-pressed", showActions ? "true" : "false");
           }
+        }
+        if (c.facelet_filters && typeof c.facelet_filters === "object") {
+          faceletFilters = new Map();
+          for (const [k, arr] of Object.entries(c.facelet_filters)) {
+            if (Array.isArray(arr)) faceletFilters.set(k, new Set(arr));
+          }
+        }
+        if (c.facelet_colors && typeof c.facelet_colors === "object") {
+          faceletColors = new Map();
+          for (const [k, sub] of Object.entries(c.facelet_colors)) {
+            const m = new Map();
+            if (sub && typeof sub === "object") {
+              for (const [v, hex] of Object.entries(sub)) m.set(String(v), String(hex));
+            }
+            faceletColors.set(k, m);
+          }
+        }
+        if (c.facelet_focus && typeof c.facelet_focus === "object") {
+          faceletFocus = {
+            key: String(c.facelet_focus.key || ""),
+            value: String(c.facelet_focus.value || ""),
+          };
+        }
+        if (typeof c.group_by === "string" && c.group_by !== groupBy) {
+          groupBy = c.group_by;
+          seedSim();
         }
         if (typeof c.hops === "number" && c.hops !== hops) setHops(c.hops, { refit: true });
         if (c.mode && c.mode !== mode) setMode(c.mode, { fromUrl: true });
@@ -762,6 +1013,13 @@
       const q = query.trim().toLowerCase();
       const match = (s) => !q || String(s || "").toLowerCase().includes(q);
 
+      let groupOptions = `<option value="context">Context</option>`;
+      for (const k of faceletKeys) {
+        groupOptions += `<option value="${esc(k)}"${groupBy === k ? " selected" : ""}>${esc(k)}</option>`;
+      }
+      groupSelect.innerHTML = groupOptions;
+      groupSelect.value = groupBy;
+
       let filterHtml = `<h2>Filter</h2><div class="filter-row">`;
       for (const ctx of CONTEXT_ORDER) {
         const on = ctxVisible(ctx);
@@ -772,27 +1030,64 @@
       filterHtml += `</div>`;
       filterNav.innerHTML = filterHtml;
 
+      let faceletHtml = "";
+      for (const k of faceletKeys) {
+        const values = faceletValues.get(k) || [];
+        faceletHtml += `<div class="facelet-group"><div class="facelet-key">${esc(k)}</div>`;
+        for (const v of values) {
+          const on = faceletEnabled(k, v);
+          const hex = faceletColor(k, v);
+          const isFocus = faceletFocus.key === k && faceletFocus.value === v;
+          faceletHtml += `<span class="facelet-chip" data-facelet="${esc(k)}" data-value="${esc(v)}" data-on="${on ? "1" : "0"}" data-focus="${isFocus ? "1" : "0"}" style="--fl:${hex}">
+            <span class="dot" style="background:${hex}"></span>${esc(v)}
+            <input type="color" value="${hex}" data-color="${esc(k)}|${esc(v)}" title="2D/3D background color" />
+          </span>`;
+        }
+        faceletHtml += `</div>`;
+      }
+      faceletNav.innerHTML = faceletHtml;
+
       const grouped = new Map();
-      for (const ctx of CONTEXT_ORDER) grouped.set(ctx, []);
+      const groupOrder = [];
       for (const obj of model.objects) {
         const ctx = ctxOf(obj);
-        if (!grouped.has(ctx)) grouped.set(ctx, []);
-        if (match(obj.label) || match(obj.id) || match(ctx)) grouped.get(ctx).push(obj);
+        const g = groupKeyOf(obj);
+        if (!grouped.has(g)) { grouped.set(g, []); groupOrder.push(g); }
+        if (match(obj.label) || match(obj.id) || match(ctx)) grouped.get(g).push(obj);
+      }
+      let orderedGroups;
+      if (groupBy === "context") {
+        orderedGroups = CONTEXT_ORDER.filter((c) => grouped.has(c));
+        for (const g of groupOrder) if (!orderedGroups.includes(g)) orderedGroups.push(g);
+      } else {
+        orderedGroups = groupOrder;
       }
 
       let objHtml = `<h2>Objects</h2>`;
       let anyObj = false;
-      for (const [ctx, items] of grouped) {
+      for (const g of orderedGroups) {
+        const items = grouped.get(g);
         if (!items.length) continue;
         anyObj = true;
-        const on = selection.kind === "context" && selection.id === ctx;
-        const hidden = ctxVisible(ctx) ? "0" : "1";
-        objHtml += `<button type="button" class="ctx-head" data-kind="context" data-id="${esc(ctx)}" data-on="${on ? "1" : "0"}" data-hidden="${hidden}">
-          <span class="dot" style="--ctx:${ctxColor(ctx)}"></span>${esc(ctx)}
-        </button>`;
+        const color = groupColorOf(g);
+        const isContext = groupBy === "context";
+        const hidden = isContext
+          ? (ctxVisible(g) ? "0" : "1")
+          : (g === "Other" ? "0" : (faceletEnabled(groupBy, g) ? "0" : "1"));
+        if (isContext) {
+          const on = selection.kind === "context" && selection.id === g;
+          objHtml += `<button type="button" class="ctx-head" data-kind="context" data-id="${esc(g)}" data-on="${on ? "1" : "0"}" data-hidden="${hidden}">
+            <span class="dot" style="--ctx:${color}"></span>${esc(g)}
+          </button>`;
+        } else {
+          const isFocus = faceletFocus.key === groupBy && faceletFocus.value === g;
+          objHtml += `<button type="button" class="ctx-head" data-facelet-group="${esc(groupBy)}" data-facelet-value="${esc(g)}" data-focus="${isFocus ? "1" : "0"}" data-hidden="${hidden}">
+            <span class="dot" style="background:${color}"></span>${esc(g)}
+          </button>`;
+        }
         for (const obj of items) {
           const cur = selection.kind === "object" && selection.id === obj.id;
-          objHtml += `<button type="button" class="nav-item" data-kind="object" data-id="${esc(obj.id)}" aria-current="${cur}" data-hidden="${hidden}" style="--ctx:${ctxColor(ctx)}">
+          objHtml += `<button type="button" class="nav-item" data-kind="object" data-id="${esc(obj.id)}" aria-current="${cur}" data-hidden="${hidden}" style="--ctx:${color}">
             ${esc(obj.label)}
           </button>`;
         }
@@ -1067,6 +1362,7 @@
         if (simNodes.has(obj.id)) {
           const n = simNodes.get(obj.id);
           n.ctx = ctxOf(obj);
+          n.group = groupKeyOf(obj);
           n.deg = degreeOf(obj.id);
           n.r = 5.5 + Math.min(10, n.deg * 1.15);
           if (n.z == null) n.z = 0;
@@ -1074,7 +1370,7 @@
           continue;
         }
         const ctx = ctxOf(obj);
-        const home = ctxHome(ctx);
+        const home = groupHome(groupKeyOf(obj));
         const ang = Math.random() * Math.PI * 2;
         const tilt = (Math.random() - 0.5) * Math.PI;
         const rad = 28 + Math.random() * 70;
@@ -1088,6 +1384,7 @@
           vz: 0,
           pinned: false,
           ctx,
+          group: groupKeyOf(obj),
           deg: degreeOf(obj.id),
           r: 5.5 + Math.min(10, degreeOf(obj.id) * 1.15),
         });
@@ -1135,7 +1432,7 @@
       }
       for (const node of nodes) {
         if (node.pinned) { node.vx = 0; node.vy = 0; node.vz = 0; continue; }
-        const home = ctxHome(node.ctx);
+        const home = groupHome(node.group || "Other");
         node.vx += (home.x - node.x) * 0.005;
         node.vy += (home.y - node.y) * 0.005;
         node.vz += ((home.z || 0) - node.z) * 0.005;
@@ -1285,6 +1582,16 @@
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, w, h);
 
+      if (faceletFocus.key && faceletFocus.value) {
+        const rgb = hexRgb(faceletColor(faceletFocus.key, faceletFocus.value));
+        const tint = ctx.createRadialGradient(w * 0.5, h * 0.5, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+        tint.addColorStop(0, `rgba(${rgb.r},${rgb.g},${rgb.b},0.16)`);
+        tint.addColorStop(0.55, `rgba(${rgb.r},${rgb.g},${rgb.b},0.05)`);
+        tint.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0)`);
+        ctx.fillStyle = tint;
+        ctx.fillRect(0, 0, w, h);
+      }
+
       seedFarStars();
       ctx.save();
       for (const s of starSeeds) {
@@ -1300,9 +1607,14 @@
 
       const focus = focusSet();
       const nebulae = [];
-      for (const cname of CONTEXT_ORDER) {
-        if (!ctxVisible(cname)) continue;
-        const members = [...simNodes.values()].filter((n) => n.ctx === cname);
+      const nebGroups = new Map();
+      for (const n of simNodes.values()) {
+        if (!objectVisible(n.id)) continue;
+        const g = nodeGroup(n);
+        if (!nebGroups.has(g)) nebGroups.set(g, []);
+        nebGroups.get(g).push(n);
+      }
+      for (const [g, members] of nebGroups) {
         if (!members.length) continue;
         const c = {
           x: members.reduce((s, n) => s + n.x, 0) / members.length,
@@ -1311,7 +1623,7 @@
         };
         const p = project3(c, w, h);
         if (!p) continue;
-        nebulae.push({ p, hex: hexForContext(cname), z: p.z });
+        nebulae.push({ p, hex: groupColorOf(g), z: p.z });
       }
       nebulae.sort((a, b) => b.z - a.z);
       for (const neb of nebulae) {
@@ -1368,7 +1680,7 @@
       ctx.textBaseline = "top";
       for (const { n, obj, p, sc } of sprites) {
         const selected = selection.kind === "object" && selection.id === n.id;
-        const rgb = hexRgb(hexForContext(n.ctx));
+        const rgb = hexRgb(nodeColorFor(n.id));
         const alpha = selected ? 1 : sc === "near" ? 0.95 : sc === "far" ? 0.42 : 0.16;
         const rad = Math.max(2.2, n.r * p.s * 0.95);
         const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad * 3.4);
@@ -1437,13 +1749,18 @@
     function paintGraph2d() {
       const focus = focusSet();
       const neb = [];
-      for (const cname of CONTEXT_ORDER) {
-        if (!ctxVisible(cname)) continue;
-        const members = [...simNodes.values()].filter((n) => n.ctx === cname);
+      const nebGroups = new Map();
+      for (const n of simNodes.values()) {
+        if (!objectVisible(n.id)) continue;
+        const g = nodeGroup(n);
+        if (!nebGroups.has(g)) nebGroups.set(g, []);
+        nebGroups.get(g).push(n);
+      }
+      for (const [g, members] of nebGroups) {
         if (!members.length) continue;
         const cx = members.reduce((s, n) => s + n.x, 0) / members.length;
         const cy = members.reduce((s, n) => s + n.y, 0) / members.length;
-        const hex = hexForContext(cname);
+        const hex = groupColorOf(g);
         neb.push(`<circle class="nebula" cx="${cx}" cy="${cy}" r="118" fill="${hex}" opacity="0.07" />`);
         neb.push(`<circle class="nebula" cx="${cx}" cy="${cy}" r="62" fill="${hex}" opacity="0.08" />`);
       }
@@ -1482,7 +1799,7 @@
         if (!obj || !objectVisible(n.id)) continue;
         const selected = selection.kind === "object" && selection.id === n.id;
         const sc = starClass(n.id, focus);
-        parts.push(`<g class="star-hit" data-kind="object" data-id="${esc(n.id)}" data-selected="${selected ? "1" : "0"}" data-far="${sc === "far" ? "1" : "0"}" data-dim="${sc === "dim" ? "1" : "0"}" style="--ctx:${ctxColor(n.ctx)}" transform="translate(${n.x} ${n.y})">
+        parts.push(`<g class="star-hit" data-kind="object" data-id="${esc(n.id)}" data-selected="${selected ? "1" : "0"}" data-far="${sc === "far" ? "1" : "0"}" data-dim="${sc === "dim" ? "1" : "0"}" style="--ctx:${nodeColorFor(n.id)}" transform="translate(${n.x} ${n.y})">
           <circle class="star-halo" r="${n.r * 2.35}" />
           <circle class="star-core" r="${n.r}" filter="url(#star-glow)" />
           <text class="star-label" text-anchor="middle" y="${n.r + 14}">${esc(obj.label)}</text>
@@ -1531,6 +1848,15 @@
       }
       const ctx = starsEl.getContext("2d");
       ctx.clearRect(0, 0, w, h);
+      if (faceletFocus.key && faceletFocus.value) {
+        const rgb = hexRgb(faceletColor(faceletFocus.key, faceletFocus.value));
+        const tint = ctx.createRadialGradient(w * 0.5, h * 0.5, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.7);
+        tint.addColorStop(0, `rgba(${rgb.r},${rgb.g},${rgb.b},0.14)`);
+        tint.addColorStop(0.55, `rgba(${rgb.r},${rgb.g},${rgb.b},0.05)`);
+        tint.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0)`);
+        ctx.fillStyle = tint;
+        ctx.fillRect(0, 0, w, h);
+      }
       const t = performance.now() / 1000;
       for (const s of starSeeds2d) {
         ctx.beginPath();
@@ -2054,6 +2380,8 @@
       if (!obj) { inspector.innerHTML = `<p class="placeholder">Select an object or action.</p>`; return; }
       const ctx = ctxOf(obj);
       const tags = (obj.tags || []).filter((t) => t.toLowerCase() !== String(ctx).toLowerCase());
+      const facelets = obj.facelets && typeof obj.facelets === "object" && !Array.isArray(obj.facelets)
+        ? Object.entries(obj.facelets) : [];
       const inbound = model.links.filter((l) => l.to === obj.id);
       const outbound = model.links.filter((l) => l.from === obj.id);
       const acts = model.actions.filter((a) => a.actor === obj.id || (a.objects || []).includes(obj.id));
@@ -2064,6 +2392,7 @@
         <p class="insp-id">${esc(obj.id)}</p>
         <div class="badges">
           <span class="badge ctx" style="--ctx:${ctxColor(ctx)}">${esc(ctx)}</span>
+          ${facelets.map(([k, v]) => `<span class="badge facelet" style="--fl:${faceletColor(k, String(v))}">${esc(k)}: ${esc(String(v))}</span>`).join("")}
           ${tags.map((t) => `<span class="badge">${esc(t)}</span>`).join("")}
         </div>
         <p class="prose">${esc((obj.description || "").trim())}</p>
@@ -2099,6 +2428,47 @@
       ev.stopPropagation();
       select(btn.dataset.kind, btn.dataset.id, { camera: mode === "galaxy" || mode === "graph" });
     }
+    function setGroupBy(key) {
+      if (key !== "context" && !faceletValues.has(key)) return;
+      if (key === groupBy) return;
+      groupBy = key;
+      seedSim();
+      renderNav();
+      skipFit = false;
+      renderGraph();
+      pushControl();
+    }
+    function toggleFaceletFilter(key, value) {
+      let s = faceletFilters.get(key);
+      if (!s) { s = new Set(faceletValues.get(key) || []); faceletFilters.set(key, s); }
+      if (s.has(value)) s.delete(value);
+      else s.add(value);
+      renderNav();
+      skipFit = false;
+      renderGraph();
+      pushControl();
+    }
+    function setFaceletFocus(key, value) {
+      if (faceletFocus.key === key && faceletFocus.value === value) {
+        faceletFocus = { key: "", value: "" };
+      } else {
+        faceletFocus = { key, value };
+      }
+      renderNav();
+      if (mode === "galaxy") paintGalaxy();
+      else if (mode === "graph") paintGraph2d();
+      pushControl();
+    }
+    function setFaceletColor(key, value, hex) {
+      if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return;
+      if (!faceletColors.has(key)) faceletColors.set(key, new Map());
+      faceletColors.get(key).set(value, hex);
+      renderNav();
+      if (mode === "galaxy") paintGalaxy();
+      else if (mode === "graph") paintGraph2d();
+      pushControl();
+    }
+
     objNav.addEventListener("click", onPick);
     actNav.addEventListener("click", onPick);
     filterNav.addEventListener("click", (ev) => {
@@ -2112,6 +2482,24 @@
       renderGraph();
       pushControl();
     });
+    faceletNav.addEventListener("click", (ev) => {
+      if (ev.target.closest("input[type=color]")) return;
+      const chip = ev.target.closest(".facelet-chip");
+      if (!chip) return;
+      toggleFaceletFilter(chip.dataset.facelet, chip.dataset.value);
+    });
+    faceletNav.addEventListener("change", (ev) => {
+      const input = ev.target.closest("input[type=color][data-color]");
+      if (!input) return;
+      const [key, value] = input.dataset.color.split("|");
+      setFaceletColor(key, value, input.value);
+    });
+    objNav.addEventListener("click", (ev) => {
+      const head = ev.target.closest("[data-facelet-group]");
+      if (!head) return;
+      setFaceletFocus(head.dataset.faceletGroup, head.dataset.faceletValue);
+    });
+    groupSelect.addEventListener("change", (ev) => setGroupBy(ev.target.value));
     inspector.addEventListener("click", onPick);
     viewport.addEventListener("click", onPick);
 
@@ -2345,7 +2733,7 @@
       const parsed = parseHash();
       if (parsed) select(parsed.kind, parsed.id, { fromHash: true });
     });
-    window.addEventListener("resize", () => {
+    function onStageResize() {
       if (mode === "galaxy") {
         paintGalaxy();
         return;
@@ -2357,7 +2745,24 @@
       }
       skipFit = false;
       renderGraph();
-    });
+    }
+    window.addEventListener("resize", onStageResize);
+
+    function syncSidebars() {
+      document.body.dataset.nav = navOpen ? "1" : "0";
+      document.body.dataset.insp = inspOpen ? "1" : "0";
+      navBtn.dataset.on = navOpen ? "1" : "0";
+      inspBtn.dataset.on = inspOpen ? "1" : "0";
+      const url = new URL(location.href);
+      if (navOpen) url.searchParams.delete("nav");
+      else url.searchParams.set("nav", "0");
+      if (inspOpen) url.searchParams.delete("insp");
+      else url.searchParams.set("insp", "0");
+      history.replaceState(null, "", url);
+    }
+    navBtn.addEventListener("click", () => { navOpen = !navOpen; syncSidebars(); onStageResize(); });
+    inspBtn.addEventListener("click", () => { inspOpen = !inspOpen; syncSidebars(); onStageResize(); });
+    syncSidebars();
 
     async function loadModel() {
       const res = await fetch("/ontology.json?t=" + Date.now(), { cache: "no-store" });
@@ -2368,6 +2773,7 @@
       model = await res.json();
       byId = new Map((model.objects || []).map((o) => [o.id, o]));
       syncContextsFromModel();
+      syncFaceletsFromModel();
       const fromHash = parseHash();
       if (fromHash) selection = fromHash;
       else if (!byId.has(selection.id) && model.objects[0]) {
