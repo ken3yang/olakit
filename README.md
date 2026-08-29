@@ -57,6 +57,11 @@ olakit mode galaxy          # map | graph | galaxy
 olakit hops 3               # 1..8
 olakit actions on
 olakit filter --context People,Work
+olakit filter --facelet department=sales,module=crm
+olakit group department     # group by a facelet key in nav + 2D/3D
+olakit facelet-color department=sales '#7aa2f7'
+olakit facelet-bg department=sales
+olakit facelets
 olakit select Task
 ```
 
@@ -72,13 +77,31 @@ olakit view -i examples/todo/ontology.yaml --open
 
 | Kind     | Role |
 |----------|------|
-| **Object** | A noun (type). `id`, `label`, `description`, optional `properties`, `tags`, `context`. |
+| **Object** | A noun (type). `id`, `label`, `description`, optional `properties`, `tags`, `context`, `facelets`. |
 | **Link**   | A structural relation. `from` / `to` object ids, `cardinality`, `directed`. |
 | **Action** | A verb. Optional `actor`, `objects[]` it touches, `links[]` it uses. |
 
 `context` is the bounded-context cluster used by Mermaid subgraphs and
 the viewer filter chips. `tags` stay as badges. Optional
 `meta.context_order` pins chip order; otherwise first-seen wins.
+
+`facelets` are named facet dimensions — key/value pairs per object:
+
+```yaml
+objects:
+  - id: Account
+    label: Account
+    context: Sales
+    facelets:
+      department: sales
+      module: crm
+```
+
+Each key becomes a filter chip group and a **Group by** option in the
+viewer. In 2D Graph and 3D Galaxy the active facelet groups, recolors
+nodes/nebulae, and tints the background with a per-value color you can
+pick in the UI (or set with `olakit facelet-color`). `meta.facelet_order`
+pins key order; otherwise first-seen wins.
 
 See `examples/todo/ontology.yaml` for a complete file.
 

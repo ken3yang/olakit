@@ -11,6 +11,13 @@
 #     enum_values[] when type=enum; ref_object when type=ref
 #   tags[]        optional  free labels
 #   context       string   optional  viewer / Mermaid cluster
+#   facelets      optional  { key: value, ... }  facet dimensions used by
+#                           the viewer to filter, group, and color (2D/3D).
+#                           e.g. department: sales, module: crm
+#
+# meta:
+#   context_order[] optional  pin context chip order
+#   facelet_order[] optional  pin facelet key order
 #
 # link:
 #   id            string   required  snake_case verb phrase
@@ -43,9 +50,11 @@ meta:
   status: example
   iri: https://olakit.dev/examples/todo#
   context_order: [People, Work, Inbox]
+  facelet_order: [department, module]
   notes: >
     Small demo used to exercise the viewer: hops, context filters,
-    Map / 2D Graph / 3D Galaxy, and action labels.
+    facelet filter / group / background color, Map / 2D Graph / 3D
+    Galaxy, and action labels.
 
 objects:
   - id: Person
@@ -53,6 +62,8 @@ objects:
     description: A human who owns projects and is assigned work.
     tags: [identity]
     context: People
+    facelets:
+      department: sales
     properties:
       - id: name
         label: Name
@@ -65,6 +76,9 @@ objects:
     description: A named body of work that groups tasks toward an outcome.
     tags: [persisted]
     context: Work
+    facelets:
+      department: sales
+      module: crm
     properties:
       - id: title
         label: Title
@@ -77,6 +91,9 @@ objects:
     description: A single unit of work that can be assigned and completed.
     tags: [persisted]
     context: Work
+    facelets:
+      department: sales
+      module: crm
     properties:
       - id: title
         label: Title
@@ -95,12 +112,16 @@ objects:
     description: A reusable label applied to tasks.
     tags: [taxonomy]
     context: Inbox
+    facelets:
+      module: crm
 
   - id: Comment
     label: Comment
     description: A note left on a task by a person.
     tags: [ephemeral]
     context: Inbox
+    facelets:
+      module: crm
     properties:
       - id: body
         label: Body

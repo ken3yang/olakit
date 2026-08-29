@@ -12,7 +12,18 @@ import sys
 from olakit import ctl, mermaid, turtle, view
 
 _IO = {"render", "mermaid", "turtle", "view", "serve"}
-_CTL = {"status", "mode", "hops", "actions", "filter", "select"}
+_CTL = {
+    "status",
+    "mode",
+    "hops",
+    "actions",
+    "filter",
+    "select",
+    "group",
+    "facelet-color",
+    "facelet-bg",
+    "facelets",
+}
 
 
 def _extract_url(argv: list[str]) -> tuple[str | None, list[str]]:
@@ -49,7 +60,11 @@ Control (viewer must be running; --url or $ONTOLOGY_VIEW_URL):
   mode       map | graph | galaxy   (2d / 3d aliases)
   hops       Neighborhood depth 1..8
   actions    on | off
-  filter     --context A,B | --all | --none
+  filter     --context A,B | --facelet K=V | --all | --none
+  group      context | <facelet-key>   (group objects in nav + 2D/3D)
+  facelet-color  <key=value> <#rrggbb>
+  facelet-bg     <key=value> | --none   (tint 2D/3D background)
+  facelets   List facelets, filters, colors, focus
   select     <object-id> | --action ID | --context NAME
 
 Examples:
